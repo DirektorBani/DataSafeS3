@@ -9,7 +9,7 @@
 #   --build-arg BASE_REGISTRY=dh-mirror.gitverse.ru/library/
 ARG BASE_REGISTRY=
 ARG ALPINE_VERSION=3.24
-ARG GO_VERSION=1.26.10
+ARG GO_VERSION=1.26.12
 
 FROM --platform=$BUILDPLATFORM ${BASE_REGISTRY}golang:${GO_VERSION}-alpine AS build
 ARG TARGETARCH

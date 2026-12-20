@@ -4,6 +4,10 @@ All notable changes to DataSafeS3 are documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **Go 1.26.12** (`go.mod`, Dockerfiles, CI). `govulncheck` reports net/http and mime/multipart advisories in Go 1.26.10, including `ParseMultipartForm` on the new PostObject path. `github.com/andybalholm/brotli` is v1.2.7 so Parquet inventory does not pull GO-2026-6888.
+
 ### Added
 
 - Full S3 Lifecycle: noncurrent expiration (`NewerNoncurrentVersions`), expired delete markers, abort incomplete multipart uploads, Hot/Warm/Cold transitions, and prefix/tag/`And`/size filters. The worker runs on the cluster leader, honours Object Lock, supports `STORAGE_LIFECYCLE_DRY_RUN`, and publishes Prometheus metrics.

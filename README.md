@@ -176,7 +176,7 @@ Kafka is an opt-in event sink. A default install does not set `STORAGE_KAFKA_BRO
 
 ## v1.7.2
 
-- Security: Go 1.26.10, `golang.org/x/crypto` 0.58.0, `go-ntlmssp` 0.1.1, current `zod` and `react-router-dom` in the console. Base images are Alpine 3.24 and Node 24. The storage-server image installs no extra packages.
+- Security: Go 1.26.12, `golang.org/x/crypto` 0.58.0, `go-ntlmssp` 0.1.1, current `zod` and `react-router-dom` in the console. Base images are Alpine 3.24 and Node 24. The storage-server image installs no extra packages.
 - The arm64 image of v1.7.0 contained an amd64 binary. This release builds each architecture with its own Go target.
 - Console: the language switch offers Russian and English only; the login form is no longer prefilled; the theme button and the profile page are translated.
 - Installers and Compose: `install.ps1` no longer fails on a missing `ldap` property, the Windows pull-proxy helper works on Russian Windows, Vault overlays resolve their paths from the repository root, and HA standby nodes get Vault and answer replica requests.
