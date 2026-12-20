@@ -35,6 +35,7 @@
 - **Пути erasure в контейнере.** `docker-entrypoint.sh` снимает префикс `nodeID:` у `STORAGE_ERASURE_DATA_PATHS` перед `mkdir` и `chown`.
 - **Ключи TLS в контейнере.** Entrypoint делает PEM доступными UID `65532` на записываемой точке монтирования либо завершается с подсказкой про владельца. `storage-cli tls init --owner 65532:65532` задаёт владельца и сохраняет режим ключа `0600`.
 - **Проверка аудита на PostgreSQL.** Хеши Activity используют микросекундные метки времени, поэтому `storage-cli audit verify` и `GET /api/v1/audit/verify` совпадают с `TIMESTAMPTZ` после чтения.
+- **Контрольные точки аудита на PostgreSQL.** Хеш и подпись Ed25519 контрольной точки используют микросекундный `created_at`, поэтому проверка проходит после `storage-cli audit checkpoint`.
 - **Статус erasure после heal.** Heal и status ждут все диски, поэтому восстановленный пул 4+2 показывает `degraded_objects: 0` и `healthy: true`, когда недостающие шарды дописаны.
 - В журнале 1.7.0 было указано подписание образов cosign. Образы не подписываются; проверка по дайджесту, как уже записано в 1.7.1.
 - Ссылки roadmap и changelog на снятый `.github/workflows/publish-main.yml` ведут на `.gitverse/workflows/release.yaml`.

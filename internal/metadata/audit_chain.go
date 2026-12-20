@@ -109,6 +109,7 @@ func (s *Store) PutAuditCheckpoint(cp AuditCheckpoint) error {
 	if cp.ID == "" {
 		return fmt.Errorf("checkpoint id required")
 	}
+	cp.CreatedAt = audit.CanonicalTimestamp(cp.CreatedAt)
 	return s.db.Update(func(tx *bolt.Tx) error {
 		b, err := tx.CreateBucketIfNotExists([]byte(boltCheckpointBucket))
 		if err != nil {
@@ -134,6 +135,7 @@ func (s *Store) ListAuditCheckpoints() ([]AuditCheckpoint, error) {
 			if err := json.Unmarshal(v, &cp); err != nil {
 				return err
 			}
+			cp.CreatedAt = audit.CanonicalTimestamp(cp.CreatedAt)
 			out = append(out, cp)
 			return nil
 		})

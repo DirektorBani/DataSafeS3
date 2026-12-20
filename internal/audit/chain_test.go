@@ -152,6 +152,33 @@ func TestDetectInsertion(t *testing.T) {
 	}
 }
 
+func TestCheckpointSurvivesPostgresMicrosecondTruncation(t *testing.T) {
+	signer := testSigner(t)
+	recs := sealN(3)
+	cp := Checkpoint{
+		ID:          "cp-pg",
+		Seq:         recs[2].Seq,
+		LastHash:    recs[2].Hash,
+		RecordCount: 3,
+		CreatedAt:   time.Date(2026, 12, 20, 15, 4, 5, 123456789, time.UTC),
+	}
+	if err := SealCheckpoint(&cp, signer); err != nil {
+		t.Fatal(err)
+	}
+	// PostgreSQL TIMESTAMPTZ keeps microseconds and drops the remaining nanoseconds.
+	cp.CreatedAt = cp.CreatedAt.UTC().Truncate(time.Microsecond)
+	res := VerifyChain(recs, []Checkpoint{cp}, signer.PublicKey())
+	if !res.OK {
+		t.Fatalf("expected ok after microsecond reload, findings=%+v", res.Findings)
+	}
+	if len(res.Findings) != 0 {
+		t.Fatalf("findings=%+v", res.Findings)
+	}
+	if err := VerifySignature(signer.PublicKey(), CanonicalCheckpoint(cp), cp.Signature); err != nil {
+		t.Fatalf("signature mismatch after truncation: %v", err)
+	}
+}
+
 func TestCheckpointSignatureAndPurgeAnchor(t *testing.T) {
 	signer := testSigner(t)
 	recs := sealN(6)

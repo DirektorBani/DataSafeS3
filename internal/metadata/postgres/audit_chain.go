@@ -205,6 +205,7 @@ func (s *Store) PutAuditCheckpoint(cp metadata.AuditCheckpoint) error {
 	if cp.ID == "" {
 		return fmt.Errorf("checkpoint id required")
 	}
+	cp.CreatedAt = audit.CanonicalTimestamp(cp.CreatedAt)
 	_, err := s.pool.Exec(context.Background(), `
 		INSERT INTO audit_checkpoints (id, seq, last_hash, record_count, created_at, prev_checkpoint_hash, hash, public_key, signature)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
@@ -227,6 +228,7 @@ func (s *Store) ListAuditCheckpoints() ([]metadata.AuditCheckpoint, error) {
 		if err := rows.Scan(&cp.ID, &cp.Seq, &cp.LastHash, &cp.RecordCount, &cp.CreatedAt, &cp.PrevCheckpointHash, &cp.Hash, &cp.PublicKey, &cp.Signature); err != nil {
 			return nil, err
 		}
+		cp.CreatedAt = audit.CanonicalTimestamp(cp.CreatedAt)
 		out = append(out, cp)
 	}
 	return out, rows.Err()

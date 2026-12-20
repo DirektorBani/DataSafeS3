@@ -14,7 +14,7 @@ func CanonicalCheckpoint(cp Checkpoint) []byte {
 		cp.Seq,
 		cp.LastHash,
 		cp.RecordCount,
-		cp.CreatedAt.UTC().Format(time.RFC3339Nano),
+		CanonicalTimestamp(cp.CreatedAt).Format(time.RFC3339Nano),
 		cp.PrevCheckpointHash,
 	)
 	return []byte(b.String())
@@ -31,7 +31,7 @@ func SealCheckpoint(cp *Checkpoint, signer *Signer) error {
 	if cp.CreatedAt.IsZero() {
 		cp.CreatedAt = time.Now().UTC()
 	}
-	cp.CreatedAt = cp.CreatedAt.UTC()
+	cp.CreatedAt = CanonicalTimestamp(cp.CreatedAt)
 	cp.Hash = HashBytes(CanonicalCheckpoint(*cp))
 	cp.PublicKey = signer.PublicKeyHex()
 	cp.Signature = signer.Sign(CanonicalCheckpoint(*cp))
