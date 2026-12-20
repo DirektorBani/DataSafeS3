@@ -97,10 +97,13 @@ func TestValidateExportRequest(t *testing.T) {
 	if err := ValidateExportRequest("", "csv"); err == nil {
 		t.Fatal("expected bucket required")
 	}
-	if err := ValidateExportRequest("b", "parquet"); err == nil {
+	if err := ValidateExportRequest("b", "orc"); err == nil {
 		t.Fatal("expected format error")
 	}
 	if err := ValidateExportRequest("b", "csv"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateExportRequest("b", "parquet"); err != nil {
 		t.Fatal(err)
 	}
 }

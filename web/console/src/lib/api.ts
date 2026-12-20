@@ -1597,6 +1597,7 @@ export const api = {
     bucket: string;
     prefix?: string;
     format?: string;
+    schedule?: string;
     dest_bucket?: string;
     dest_key?: string;
   }) =>
@@ -1623,6 +1624,57 @@ export const api = {
       filename ?? `inventory-${id}.csv`
     );
   },
+
+  listBucketInventory: (bucket: string) =>
+    fetchJSON<{
+      configurations: Array<{
+        id: string;
+        enabled: boolean;
+        dest_bucket: string;
+        dest_prefix?: string;
+        dest_format: string;
+        schedule: string;
+        filter_prefix?: string;
+        last_run_at?: string;
+      }>;
+    }>(`/buckets/${encodeURIComponent(bucket)}/inventory`),
+
+  putBucketInventory: (
+    bucket: string,
+    body: {
+      id: string;
+      dest_bucket: string;
+      dest_prefix?: string;
+      dest_format?: string;
+      schedule?: string;
+      filter_prefix?: string;
+    }
+  ) =>
+    fetchJSON(`/buckets/${encodeURIComponent(bucket)}/inventory`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+
+  deleteBucketInventory: (bucket: string, id: string) =>
+    fetchJSON(`/buckets/${encodeURIComponent(bucket)}/inventory/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+
+  selectObject: (
+    bucket: string,
+    body: { key: string; sql: string; format?: string; json_type?: string; file_header_info?: string }
+  ) =>
+    fetchJSON<{
+      records: string;
+      bytes_scanned: number;
+      bytes_processed: number;
+      bytes_returned: number;
+    }>(`/buckets/${encodeURIComponent(bucket)}/select`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
 
   getUsage: () => fetchJSON<UsageResponse>("/usage"),
 

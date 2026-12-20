@@ -19,8 +19,17 @@
 2. **Загрузите** тестовый объект; при необходимости задайте retention объекта через Admin API.
 3. **Попробуйте удалить** — ожидайте HTTP 403 и строку Activity `object_delete_blocked` (Admin JSON delete **и** S3 SigV4 `DeleteObject`).
 4. **Проверьте цепочку** — `storage-cli audit verify` или `GET /api/v1/audit/verify`.
-5. **Состав хранения (CSV)** — Настройки бакета → *Состав хранения*, или inventory jobs API.
-6. **Экспорт Activity** — Администрирование → Activity → Export CSV/JSON.
+5. **Состав хранения (CSV)** — Настройки бакета → *Состав хранения*, или:
+   ```http
+   POST /api/v1/inventory/jobs
+   {"bucket":"backups","prefix":"prod/","format":"csv"}
+   ```
+   Затем `GET /api/v1/inventory/jobs/{id}/download`. Опционально `dest_bucket` / `dest_key` кладут тот же CSV объектом. `schedule` может быть `manual`, `daily` или `weekly`. Daily и weekly также сохраняют конфигурацию S3 Inventory и пишут Parquet или CSV и манифест в бакет назначения.
+6. **Экспорт Activity** — Администрирование → Activity → Export CSV/JSON (те же фильтры, что в UI), или:
+   ```http
+   GET /api/v1/activity/export?format=csv&period=30d&bucket=backups
+   ```
+   Сам экспорт пишется как `activity_exported`.
 7. **Подписанный пакет доказательств** — Activity → **Пакет доказательств**, или `POST /api/v1/evidence-pack`, или `storage-cli evidence-pack`.
 
 В zip:

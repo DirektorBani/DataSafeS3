@@ -2,7 +2,7 @@
 
 English: [compatibility.md](../compatibility.md).
 
-DataSafeS3 говорит на HTTP API S3, которым пользуются программы резервного копирования и хранилища артефактов на одном узле: path-style URL, SigV4, метаданные Bolt без отдельной базы. Это не полная реализация каждого метода Amazon S3.
+DataSafeS3 говорит на HTTP API S3, которым пользуются программы резервного копирования и хранилища артефактов на одном узле: path-style URL, SigV4, метаданные Bolt без отдельной базы. Virtual-hosted URL, браузерный POST, инвентаризация и S3 Select описаны в [compatibility-datalake.md](compatibility-datalake.md). Это не полная реализация каждого метода Amazon S3.
 
 Автоматическая проверка: `go test ./internal/api/s3/ -run TestS3ClientCompatibility`. Она запускает те из `aws`, `mc`, `rclone` и `restic`, что есть в `PATH`. CI задаёт `S3_COMPAT_REQUIRE=aws,mc,rclone,restic`, и отсутствующий клиент роняет задание. `TestAWSSDKDeleteObjects` вызывает DeleteObjects через aws-sdk-go-v2. Сценарии резервного копирования проверяет `go test ./internal/api/s3/ -run TestBackupWorkflowCompatibility`.
 
@@ -44,8 +44,11 @@ DataSafeS3 говорит на HTTP API S3, которым пользуются 
 | Хвостовые контрольные суммы aws-chunked (CRC32, CRC32C, SHA-1, SHA-256, CRC64NVME) | да |
 | Put/Get/Delete конфигурации репликации бакета (`?replication`) | да. XML переводится на site, trusted cluster, gateway или локальный бакет назначения |
 | `x-amz-replication-status` у HeadObject и GetObject | да (`PENDING`, `COMPLETED`, `FAILED`, `REPLICA`) |
-| ACL объекта и бакета, сайт S3, API CORS, select, restore, API инвентаризации, accelerate, requester pays, object lambda | нет |
-| Виртуальный хост бакета (`bucket.host`) | нет. Нужен path-style (`addressing_style = path`) |
+| Браузерная загрузка POST (`PostObject`) с политикой SigV4 | да |
+| API конфигурации инвентаризации и плановые отчёты CSV/Parquet | да |
+| S3 Select (`POST ?select&select-type=2`) по CSV, JSON и Parquet | да |
+| ACL объекта и бакета, сайт S3, API CORS, restore, accelerate, requester pays, object lambda | нет |
+| Виртуальный хост бакета (`bucket.host`) | да, если задан `STORAGE_S3_DOMAIN`. Path-style остаётся доступен |
 | Потоковая загрузка AWS chunked | да, разбирается до записи |
 
 Удаление отсутствующего ключа в DeleteObjects считается успехом. Отсутствующий `versionId` для ключа — `NoSuchVersion`. У правильно сформированного DeleteObjects код HTTP 200, даже если часть ключей не удалилась.

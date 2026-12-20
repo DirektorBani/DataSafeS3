@@ -341,6 +341,7 @@ func (s *Server) DataDir() string {
 
 func (s *Server) StartBackground(ctx context.Context) {
 	go s.svc.RunLifecycle(ctx, time.Minute)
+	go s.runInventoryScheduler(ctx)
 	go s.runScheduledDeleteWorker(ctx)
 	go s.runTrashPurgeWorker(ctx)
 	go s.runActivityRetentionWorker(ctx)
@@ -540,7 +541,7 @@ func setCORS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, HEAD, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Amz-Date, X-Amz-Content-Sha256")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Amz-Date, X-Amz-Content-Sha256, X-Amz-Security-Token, X-Amz-Credential, X-Amz-Algorithm, X-Amz-Signature")
 }
 
 func initCORSFromEnv() {
@@ -723,6 +724,10 @@ func (s *Server) routes() {
 	mux.HandleFunc("POST /api/v1/inventory/jobs", adminOnly(s.handleCreateInventoryJob))
 	mux.HandleFunc("GET /api/v1/inventory/jobs/{id}", adminOnly(s.handleGetInventoryJob))
 	mux.HandleFunc("GET /api/v1/inventory/jobs/{id}/download", adminOnly(s.handleDownloadInventoryJob))
+	mux.HandleFunc("GET /api/v1/buckets/{bucket}/inventory", adminOnly(s.handleListBucketInventoryConfigs))
+	mux.HandleFunc("PUT /api/v1/buckets/{bucket}/inventory", adminOnly(s.handlePutBucketInventoryConfig))
+	mux.HandleFunc("DELETE /api/v1/buckets/{bucket}/inventory/{id}", adminOnly(s.handleDeleteBucketInventoryConfig))
+	mux.HandleFunc("POST /api/v1/buckets/{bucket}/select", allRoles(s.handleAdminSelectObject))
 	mux.HandleFunc("GET /api/v1/usage", allRoles(s.handleUsage))
 	mux.HandleFunc("GET /api/v1/scrub/status", adminOnly(s.handleScrubStatus))
 	mux.HandleFunc("POST /api/v1/scrub/run", adminOnly(s.handleScrubRun))

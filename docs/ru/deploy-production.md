@@ -15,6 +15,8 @@ docker compose --env-file deploy/compose/production/.env \
 
 TLS: положите `fullchain.pem` и `privkey.pem` в `deploy/compose/production/certs` и добавьте `--profile tls`. Встроенный TLS на `storage-server` описан в [operations-guide/ru/tls.md](../operations-guide/ru/tls.md). Наборы GOST — профиль [deploy/gost-tls](../../deploy/gost-tls/README.md).
 
+Virtual-hosted S3: задайте `STORAGE_S3_DOMAIN` (например `s3.example.com`), wildcard DNS `*.s3.example.com` и сертификат на этот wildcard. Caddy передаёт исходный заголовок `Host`. См. [compatibility-datalake.md](compatibility-datalake.md).
+
 Копии и остальной список выхода в бой: [production-checklist.md](production-checklist.md).
 
 Образы по умолчанию лежат на GitVerse: `gitverse.ru/direktorbani/datasafe-storage-server:v1.7.1` и `gitverse.ru/direktorbani/datasafe-console:v1.7.1` (реестр публичный). Подробности про реестры GitVerse: [gitverse-mirror.md](gitverse-mirror.md). Свой реестр или локально собранный образ задаются через `DATASAFE_SERVER_IMAGE` и `DATASAFE_CONSOLE_IMAGE` в `.env`.

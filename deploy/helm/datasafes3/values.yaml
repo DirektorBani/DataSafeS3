@@ -36,6 +36,8 @@ storageServer:
   region: us-east-1
   dataDir: /data
   logLevel: info
+  # Base domain for virtual-hosted URLs (<bucket>.<s3Domain>). Empty keeps path-style only.
+  s3Domain: ""
   resources:
     requests:
       cpu: 100m
@@ -135,6 +137,8 @@ ingress:
     secretName: datasafes3-tls
   s3:
     host: ""
+    # Optional wildcard host for virtual-hosted buckets, e.g. "*.s3.example.com".
+    wildcardHost: ""
   console:
     host: ""
 

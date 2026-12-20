@@ -35,10 +35,13 @@ func (s *Server) handleCreateInventoryJob(w http.ResponseWriter, r *http.Request
 	if req.Format == "" {
 		req.Format = "csv"
 	}
-	if req.Schedule != "" && req.Schedule != "manual" {
-		writeJSON(w, http.StatusNotImplemented, map[string]any{
-			"error": "scheduled/cron inventory is not available in this release (manual only)",
-		})
+	if req.Schedule == "" {
+		req.Schedule = "manual"
+	}
+	switch req.Schedule {
+	case "manual", "daily", "weekly":
+	default:
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "schedule must be manual, daily, or weekly"})
 		return
 	}
 	if err := inventory.ValidateExportRequest(req.Bucket, req.Format); err != nil {
@@ -71,6 +74,40 @@ func (s *Server) handleCreateInventoryJob(w http.ResponseWriter, r *http.Request
 		if req.DestKey == "" {
 			req.DestKey = fmt.Sprintf("inventory/%s/%s.csv", req.Bucket, time.Now().UTC().Format("20060102T150405Z"))
 		}
+	}
+
+	if req.Schedule == "daily" || req.Schedule == "weekly" {
+		if dest == nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "scheduled inventory requires dest_bucket"})
+			return
+		}
+		cfg := metadata.InventoryConfig{
+			ID:                     "console-" + req.Schedule,
+			Enabled:                true,
+			DestBucket:             dest.Name,
+			DestPrefix:             "inventory",
+			DestFormat:             inventory.NormalizeFormat(req.Format),
+			Schedule:               inventory.NormalizeSchedule(req.Schedule),
+			IncludedObjectVersions: "Current",
+			FilterPrefix:           req.Prefix,
+		}
+		replaced := false
+		for i, existing := range src.InventoryConfigs {
+			if existing.ID == cfg.ID {
+				cfg.LastRunAt = existing.LastRunAt
+				src.InventoryConfigs[i] = cfg
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			src.InventoryConfigs = append(src.InventoryConfigs, cfg)
+		}
+		if err := s.meta.SetBucketInventory(src.EffectiveStorageKey(), src.InventoryConfigs); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		s.RunInventoryOnce(r.Context())
 	}
 
 	job := s.invJobs.Create(req.Bucket, req.Prefix, req.Format, req.DestBucket, req.DestKey)
@@ -138,7 +175,12 @@ func (s *Server) handleDownloadInventoryJob(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	filename := fmt.Sprintf("inventory-%s.csv", rec.Job.Bucket)
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	ctype := "text/csv; charset=utf-8"
+	if strings.EqualFold(rec.Job.Format, "parquet") {
+		filename = fmt.Sprintf("inventory-%s.parquet", rec.Job.Bucket)
+		ctype = "application/vnd.apache.parquet"
+	}
+	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(rec.CSV)
@@ -179,6 +221,7 @@ func (s *Server) runInventoryJob(r *http.Request, id string, src metadata.Bucket
 				Key:            o.Key,
 				Size:           o.Size,
 				LastModified:   o.LastModified,
+				ETag:           o.ETag,
 				StorageClass:   o.StorageClass,
 				VersionID:      o.VersionID,
 				LegalHold:      o.LegalHold,
@@ -199,15 +242,27 @@ func (s *Server) runInventoryJob(r *http.Request, id string, src metadata.Bucket
 	}
 
 	rows := inventory.BuildRows(job.Bucket, lock, objs)
-	var buf bytes.Buffer
-	if err := inventory.WriteCSV(&buf, rows); err != nil {
-		s.failInventoryJob(id, err.Error())
-		return
+	var payload []byte
+	contentType := "text/csv"
+	if strings.EqualFold(job.Format, "parquet") {
+		raw, err := inventory.WriteParquetBytes(rows)
+		if err != nil {
+			s.failInventoryJob(id, err.Error())
+			return
+		}
+		payload = raw
+		contentType = "application/vnd.apache.parquet"
+	} else {
+		var buf bytes.Buffer
+		if err := inventory.WriteCSV(&buf, rows); err != nil {
+			s.failInventoryJob(id, err.Error())
+			return
+		}
+		payload = buf.Bytes()
 	}
-	csvBytes := buf.Bytes()
 
 	if dest != nil && job.DestKey != "" {
-		_, err := s.svc.PutObject(r.Context(), dest.EffectiveStorageKey(), job.DestKey, bytes.NewReader(csvBytes), int64(len(csvBytes)), "text/csv", nil)
+		_, err := s.svc.PutObject(r.Context(), dest.EffectiveStorageKey(), job.DestKey, bytes.NewReader(payload), int64(len(payload)), contentType, nil)
 		if err != nil {
 			s.failInventoryJob(id, "dest write: "+err.Error())
 			return
@@ -216,7 +271,7 @@ func (s *Server) runInventoryJob(r *http.Request, id string, src metadata.Bucket
 
 	now := time.Now().UTC()
 	s.invJobs.Update(id, func(rec *inventory.JobRecord) {
-		rec.CSV = csvBytes
+		rec.CSV = payload
 		rec.Job.Status = inventory.StatusCompleted
 		rec.Job.ObjectCount = len(rows)
 		rec.Job.Truncated = truncated

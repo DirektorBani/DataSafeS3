@@ -1,5 +1,7 @@
 # Optional TLS listener. Use with the compose profile "tls".
 # Put fullchain.pem and privkey.pem in ./certs (mode 0644 / 0600).
+# For virtual-hosted buckets issue a certificate that includes *.s3.example.com
+# and set STORAGE_S3_DOMAIN=s3.example.com. Dotted bucket names need an exact SAN.
 {
 	auto_https off
 }

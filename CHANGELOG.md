@@ -17,6 +17,10 @@ All notable changes to DataSafeS3 are documented in this file.
 - `storage-cli tls init` generates self-signed or internal-CA certificates, validates provided PEM files, writes TLS environment variables, and prints a verification checklist.
 - GOST-TLS reverse-proxy profile in `deploy/gost-tls` (nginx, stunnel, Compose, Helm overlay) with CryptoPro / Lissi / OpenSSL GOST engine plug-in points. Native Go TLS remains RSA/ECDSA; GOST suites terminate on the external proxy.
 - Console security posture shows TLS status in Russian and English.
+- **Virtual-hosted-style addressing.** Set `STORAGE_S3_DOMAIN` so `https://bucket.s3.example.com/key` and path-style URLs both work. SigV4 verifies the `Host` header. Presigned virtual-hosted URLs are supported. See [docs/compatibility-datalake.md](docs/compatibility-datalake.md).
+- **Browser PostObject.** `POST` `multipart/form-data` to a bucket validates the SigV4 policy (`expiration`, `eq`, `starts-with`, `content-length-range`, `bucket`, `key`) and honours `success_action_status` and `success_action_redirect`.
+- **Scheduled bucket inventory.** S3 Inventory configuration APIs and a leader-side Daily/Weekly scheduler write `manifest.json`, CSV, and Apache Parquet to the destination bucket.
+- **S3 Select.** `POST /{bucket}/{key}?select&select-type=2` returns event-stream `Records`, `Stats`, `Progress`, and `End` for SQL over CSV, JSON DOCUMENT/LINES, and Parquet, including gzip input.
 
 ## [1.7.2] - 2026-10-31
 

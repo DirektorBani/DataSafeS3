@@ -37,7 +37,7 @@ export RCLONE_CONFIG_DST_REGION=us-east-1
 rclone sync src:photos dst:photos
 ```
 
-Нужен path-style. Виртуальные хосты бакетов не обслуживаются.
+Path-style работает без дополнительного DNS. Для virtual-hosted URL нужны `STORAGE_S3_DOMAIN` и wildcard DNS; см. [compatibility-datalake.md](compatibility-datalake.md).
 
 ## Чего клиентское копирование не переносит
 

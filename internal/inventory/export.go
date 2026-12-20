@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -10,8 +11,11 @@ type ObjectMeta struct {
 	Key            string
 	Size           int64
 	LastModified   time.Time
+	ETag           string
 	StorageClass   string
 	VersionID      string
+	IsLatest       bool
+	IsDeleteMarker bool
 	LegalHold      bool
 	RetentionUntil *time.Time
 }
@@ -34,6 +38,7 @@ func BuildRows(bucket string, lock BucketLockMeta, objs []ObjectMeta) []Row {
 			LastModified:        o.LastModified,
 			StorageClass:        o.StorageClass,
 			VersionID:           o.VersionID,
+			ETag:                o.ETag,
 			ObjectLockEnabled:   lock.ObjectLock,
 			BucketRetentionDays: lock.RetentionDays,
 			RetentionMode:       lock.RetentionMode,
@@ -55,8 +60,10 @@ func ValidateExportRequest(bucket, format string) error {
 	if format == "" {
 		format = "csv"
 	}
-	if format != "csv" {
-		return fmt.Errorf("unsupported format %q (csv only in this release)", format)
+	switch strings.ToLower(format) {
+	case "csv", "parquet":
+	default:
+		return fmt.Errorf("unsupported format %q (csv or parquet)", format)
 	}
 	return nil
 }

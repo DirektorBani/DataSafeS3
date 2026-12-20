@@ -55,6 +55,8 @@ The pod runs as UID 65532 with a read-only root filesystem and a writable `/tmp`
 
 A PodDisruptionBudget is on by default (`maxUnavailable: 1`). NetworkPolicy and a Prometheus ServiceMonitor are off until you enable them.
 
+Virtual-hosted S3: set `storageServer.s3Domain` (for example `s3.example.com`), `ingress.s3.host`, and `ingress.s3.wildcardHost` (`*.s3.example.com`). The Ingress certificate must cover both names. Details: [compatibility-datalake.md](compatibility-datalake.md).
+
 ## More than one pod
 
 `values-ha.yaml` sets `cluster.enabled` and a bundled Postgres. Metadata is in Postgres. Each storage pod keeps object bytes on its own PVC and copies them to peers. `STORAGE_HA_ENABLED` elects one writer. Kafka and NATS are not installed. Set `events.kafkaBrokers` or `events.natsURL` only when you want those sinks.

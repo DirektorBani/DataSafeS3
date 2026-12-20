@@ -44,6 +44,7 @@ type Row struct {
 	LastModified        time.Time
 	StorageClass        string
 	VersionID           string
+	ETag                string
 	ObjectLockEnabled   bool
 	BucketRetentionDays int
 	RetentionMode       string

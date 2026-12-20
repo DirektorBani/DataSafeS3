@@ -21,6 +21,7 @@ type MetadataStore interface {
 	UpdateBucket(rec BucketRecord) error
 	SetBucketPolicy(bucket, policy string) error
 	SetBucketLifecycle(bucket string, rules []LifecycleRule) error
+	SetBucketInventory(bucket string, configs []InventoryConfig) error
 	SetBucketTags(bucket string, tags map[string]string) error
 	ListBucketsByTenant(tenantID string) ([]BucketRecord, error)
 

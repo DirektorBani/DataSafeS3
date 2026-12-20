@@ -4,7 +4,7 @@
 
 
 
-DataSafeS3 speaks the S3 HTTP API that backup tools and artifact stores use on a single node: path-style URLs, SigV4, and Bolt metadata with no extra database. It is not a complete implementation of every Amazon S3 API.
+DataSafeS3 speaks the S3 HTTP API that backup tools and artifact stores use on a single node: path-style URLs, SigV4, and Bolt metadata with no extra database. Virtual-hosted URLs, browser POST, inventory, and S3 Select are documented in [compatibility-datalake.md](compatibility-datalake.md). It is not a complete implementation of every Amazon S3 API.
 
 The automated check is `go test ./internal/api/s3/ -run TestS3ClientCompatibility`. It runs whichever of `aws`, `mc`, `rclone`, and `restic` are on `PATH`. CI sets `S3_COMPAT_REQUIRE=aws,mc,rclone,restic` so a missing client fails the job. `TestAWSSDKDeleteObjects` calls `DeleteObjects` through aws-sdk-go-v2. Backup workflows are covered by `go test ./internal/api/s3/ -run TestBackupWorkflowCompatibility`.
 
@@ -46,8 +46,11 @@ The automated check is `go test ./internal/api/s3/ -run TestS3ClientCompatibilit
 | Server-side checksum trailers on aws-chunked uploads (CRC32, CRC32C, SHA-1, SHA-256, CRC64NVME) | Yes |
 | Put/Get/Delete bucket replication (`?replication`) | Yes. XML maps onto site, trusted-cluster, gateway, or a local destination bucket |
 | `x-amz-replication-status` on HeadObject and GetObject | Yes (`PENDING`, `COMPLETED`, `FAILED`, `REPLICA`) |
-| Object ACLs, bucket ACLs, S3 website, CORS API, select, restore, inventory configuration API, accelerate, requester pays, object lambda | No |
-| Virtual-hosted bucket URLs (`bucket.host`) | No. Use path-style (`addressing_style = path`) |
+| Browser POST upload (`PostObject`) with SigV4 policy | Yes |
+| Bucket Inventory configuration API and scheduled CSV/Parquet reports | Yes |
+| S3 Select (`POST ?select&select-type=2`) over CSV, JSON, and Parquet | Yes |
+| Object ACLs, bucket ACLs, S3 website, CORS API, restore, accelerate, requester pays, object lambda | No |
+| Virtual-hosted bucket URLs (`bucket.host`) | Yes, when `STORAGE_S3_DOMAIN` is set. Path-style remains available |
 | AWS chunked streaming uploads | Yes, decoded before they are stored |
 
 A delete of a missing key in DeleteObjects is reported as deleted. A missing `versionId` is `NoSuchVersion` for that key. The HTTP status of a well-formed DeleteObjects call is 200 even when some keys fail.

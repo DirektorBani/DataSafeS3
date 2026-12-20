@@ -10,6 +10,7 @@ Use this before a single-node install is the copy of record. The one-node shape 
 - The Helm values file `values-production.yaml` turns Ingress TLS on. You create the certificate Secret.
 - GOST cipher suites need the external proxy profile in `deploy/gost-tls`. Native Go TLS is RSA/ECDSA only. See [operations-guide/en/gost-tls.md](operations-guide/en/gost-tls.md).
 - S3 clients need the certificate that terminates TLS, or they will fail verification. Path-style URLs stay on.
+- Virtual-hosted URLs need `STORAGE_S3_DOMAIN`, wildcard DNS `*.s3.example.com`, and a certificate that covers that wildcard. The proxy must forward the original `Host` header. See [compatibility-datalake.md](compatibility-datalake.md).
 
 ## Credentials
 

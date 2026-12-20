@@ -20,7 +20,7 @@ Status legend: **done** | **partial** | **in-progress** | **planned**
 
 | ID | Category | Item | Effort | Status | Notes |
 |----|----------|------|--------|--------|-------|
-| AUD-01 | Ops | Rebuild and publish `storage-server` Docker image after each release; CI build/push on `main` | M | **done** | [publish-main.yml](../../../.github/workflows/publish-main.yml) — теги `:main` и `:sha-*` при merge в `main` |
+| AUD-01 | Ops | Rebuild and publish `storage-server` Docker image after each release; CI build/push on `main` | M | **done** | [release.yaml](../../../.gitverse/workflows/release.yaml) публикует образы по тегу `v*` |
 | AUD-02 | Ops | Document Docker registry proxy (`scripts/ensure-docker-pull-proxy.cmd`, `127.0.0.1:10801`) or auto-disable when proxy down | S | **done** | README §Локальная разработка; proxy wait loop in script |
 | AUD-03 | Testing | Consistent nullable FK handling — audit all postgres INSERT/UPDATE for empty-string vs `NULL` | M | partial | `team_id` fix **done**; add integration test with `TEST_POSTGRES_DSN` in CI |
 

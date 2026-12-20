@@ -1,20 +1,19 @@
-# ADR 0004: задания инвентаризации
+# ADR 0004: задания inventory
 
-English: [0004-inventory-jobs.md](../../../architecture/adr/0004-inventory-jobs.md).
-
-**Статус:** принято частично — в Community Evidence Pack есть ручной CSV через Admin API  
-**Дата:** 2026-07-10 (обновлено 2026-08-20)
+**Статус:** принято  
+**Дата:** 2026-07-10 (обновлено 2026-12-20)  
+**Связано:** A4 · Governance Evidence Pack v1.4 · Feature 6 AI & Data-Lake Pack
 
 ## Контекст
 
-Оператору нужна выгрузка ёмкости и списка для соответствия требованиям и планирования, без биллинга MSP.
+Операторам нужны выгрузки ёмкости и списков объектов для контроля и планирования. Аналитическим системам нужны плановые отчёты inventory в CSV или Parquet.
 
 ## Решение
 
-`internal/inventory.InventoryJob` и ручные задания Admin API пишут CSV (скачивание и необязательный бакет назначения). Работает на **Bolt и PostgreSQL**. Реестр заданий в процессе, перезапуск его не сохраняет. Потолок — 100 000 объектов на задание.
+`internal/inventory.InventoryJob` и Admin API пишут CSV или Parquet (скачивание и необязательный бакет назначения). Работает на **Bolt и Postgres**. Реестр заданий в процессе (не переживает перезапуск). Не больше 100 000 объектов на задание.
 
-Планировщик на лидере и Parquet остаются будущей работой. Совместимый с AWS `GetBucketInventoryConfiguration` в этот срез явно не входит.
+API конфигурации S3 Bucket Inventory хранит задания Daily/Weekly на бакете. Планировщик на лидере пишет `manifest.json`, `manifest.checksum` и CSV или Apache Parquet в бакет назначения.
 
-## Где лежит код
+## Реализация
 
-Пакет `internal/inventory` и `internal/api/inventory_handlers.go`. Чеклист для оператора: `docs/use-cases/*/governance-evidence.md`.
+Пакет `internal/inventory`, `internal/api/inventory_handlers.go`, `internal/api/inventory_scheduler.go`, `internal/api/s3/inventory.go`. Совместимость: `docs/ru/compatibility-datalake.md`.

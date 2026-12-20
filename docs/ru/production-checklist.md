@@ -11,7 +11,8 @@ English: [production-checklist.md](../production-checklist.md).
 - Профиль `tls` production Compose по-прежнему читает `fullchain.pem` и `privkey.pem` из `deploy/compose/production/certs`, если публичная точка — Caddy.
 - `values-production.yaml` чарта включает TLS Ingress. Secret сертификата создаёте вы.
 - Наборы GOST требуют внешний профиль `deploy/gost-tls`. Встроенный TLS Go — только RSA/ECDSA. См. [operations-guide/ru/gost-tls.md](../operations-guide/ru/gost-tls.md).
-- Клиентам S3 нужен сертификат той точки, где завершается TLS. Адресация остаётся path-style.
+- Клиентам S3 нужен сертификат той точки, где завершается TLS. Path-style URL остаются доступны.
+- Для virtual-hosted URL нужны `STORAGE_S3_DOMAIN`, wildcard DNS `*.s3.example.com` и сертификат на этот wildcard. Прокси должен передавать исходный заголовок `Host`. См. [compatibility-datalake.md](compatibility-datalake.md).
 
 ## Учётные данные
 
