@@ -17,7 +17,7 @@ Self-hosted S3-compatible object storage you can run today: one binary or contai
 ## What you get
 
 - S3 API on port 9000: put, get, head, list v2, multipart, copy, presigned URLs, versioning, DeleteObjects, Lifecycle, Replication, PostObject, S3 Select, and virtual-hosted addressing
-- Web console, bucket policy, object lock, audit hash chain, optional SSE-S3 / SSE-KMS
+- Web console (responsive sidebar, dashboard health strip, audit verify/checkpoint, Usage Top-N gauge), bucket policy, object lock, audit hash chain, optional SSE-S3 / SSE-KMS
 - Bit-rot scrubber, native TLS/mTLS, and production multi-node erasure coding
 - One node with Bolt, or several nodes that share Postgres metadata and copy object bytes to peers
 - Prometheus `/metrics` with a bearer token. The public console proxy does not forward `/metrics`
@@ -184,6 +184,7 @@ Kafka is an opt-in event sink. A default install does not set `STORAGE_KAFKA_BRO
 - Standard S3 bucket replication, `x-amz-replication-status`, RPO metrics, and DR diff/repair/failback.
 - Virtual-hosted addressing, browser PostObject, scheduled Parquet/CSV inventory, and S3 Select.
 - Production multi-node Reed-Solomon erasure coding (`2+1` / `4+2` / `6+2` / `8+4`) with quorum, heal, expand, and rebalance.
+- Console: collapsible sidebar, dashboard health strip, Activity chain verify and checkpoint, Usage Top-N bar gauge and searchable table, route-level code splitting.
 - Security: Go 1.26.12, `github.com/andybalholm/brotli` v1.2.7, and `github.com/klauspost/compress` v1.20.2.
 - Images are not signed; verify them by digest. See [CHANGELOG.md](CHANGELOG.md).
 

@@ -8,7 +8,7 @@
 
 ## Dashboard
 
-After sign-in, **Dashboard** opens — a brief summary:
+After sign-in, **Dashboard** opens. The health strip shows cluster nodes, the audit chain head, scrubber status, and storage usage. Below that:
 
 | Card | What It Shows |
 |------|---------------|
@@ -17,7 +17,7 @@ After sign-in, **Dashboard** opens — a brief summary:
 | Storage | How much space is used |
 | Used / Quota / Remaining | Your limit (if the administrator set a quota) |
 
-Below that is a chart of data volume growth over recent time.
+Below that is a chart of data volume growth over recent time. On a narrow screen the menu opens from the top bar.
 
 ![Dashboard home page](../../images/screenshots/en/dashboard.png)
 

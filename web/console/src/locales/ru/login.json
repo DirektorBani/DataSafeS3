@@ -6,7 +6,7 @@
   "error": {
     "loginFailed": "Не удалось войти",
     "invalidCode": "Неверный код. Попробуйте снова.",
-    "oidcIssuerUnreachable": "SSO включён, но IdP недоступен с сервера. В Docker задайте Internal issuer (host.docker.internal или DNS compose) в Настройки → Система и убедитесь, что Keycloak/LDAP запущены."
+    "oidcIssuerUnreachable": "SSO включён, но сервер не достучался до IdP. В Docker укажите внутренний issuer (host.docker.internal или DNS Compose) в Настройки, Система и проверьте, что Keycloak или LDAP запущены."
   },
   "title": {
     "mfa": "Двухфакторная аутентификация",
@@ -39,7 +39,8 @@
     "backToLogin": "Вернуться ко входу",
     "signingIn": "Вход...",
     "signIn": "Войти",
-    "signInSso": "Войти через SSO"
+    "signInSso": "Войти через SSO",
+    "or": "или"
   },
   "hint": {
     "defaultCredentials": "Учётные данные по умолчанию: admin / admin"

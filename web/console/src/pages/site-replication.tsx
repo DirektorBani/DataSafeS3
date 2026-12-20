@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
+import { usePageVisible, visibleRefetchInterval } from "@/hooks/use-page-visible";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,15 +15,17 @@ function rpoTone(breached: boolean, lag: number, target: number) {
 
 export function SiteReplicationPage() {
   const { t, i18n } = useTranslation("siteRepl");
+  const pageVisible = usePageVisible();
+  const pollMs = visibleRefetchInterval(12_000, pageVisible);
   const status = useQuery({
     queryKey: ["site-repl-status"],
     queryFn: () => api.siteReplicationStatus(),
-    refetchInterval: 3000,
+    refetchInterval: pollMs,
   });
   const rpo = useQuery({
     queryKey: ["replication-rpo"],
     queryFn: () => api.replicationRPO(),
-    refetchInterval: 3000,
+    refetchInterval: pollMs,
   });
   const peers = useQuery({ queryKey: ["site-repl-peers"], queryFn: () => api.listSiteReplicationPeers() });
   const rules = useQuery({ queryKey: ["site-repl-rules"], queryFn: () => api.listSiteReplicationRules() });

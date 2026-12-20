@@ -39,7 +39,8 @@
     "backToLogin": "Back to login",
     "signingIn": "Signing in...",
     "signIn": "Sign in",
-    "signInSso": "Sign in with SSO"
+    "signInSso": "Sign in with SSO",
+    "or": "or"
   },
   "hint": {
     "defaultCredentials": "Default credentials: admin / admin"

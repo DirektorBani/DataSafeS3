@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { CheckCircle2, Plus, RefreshCw, Trash2, XCircle, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { api, type GatewayConnection, type ReplicationRule } from "@/lib/api";
+import { usePageVisible, visibleRefetchInterval } from "@/hooks/use-page-visible";
 
 const SCHEDULE_OPTIONS = ["", "off", "15m", "1h", "6h", "24h"] as const;
 
@@ -38,6 +39,8 @@ import { Badge } from "@/components/ui/badge";
 export function GatewayPage() {
   const { t, i18n } = useTranslation(["gateway", "common"]);
   const queryClient = useQueryClient();
+  const pageVisible = usePageVisible();
+  const pollMs = visibleRefetchInterval(12_000, pageVisible);
   const formRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState("connections");
   const [connForm, setConnForm] = useState({
@@ -51,14 +54,14 @@ export function GatewayPage() {
   });
   const [ruleForm, setRuleForm] = useState({ name: "", source_bucket: "", dest_connection_id: "", dest_bucket: "", sync_schedule: "" });
 
-  const health = useQuery({ queryKey: ["gateway-health"], queryFn: () => api.gatewayHealth(), refetchInterval: 5000 });
-  const rpo = useQuery({ queryKey: ["replication-rpo"], queryFn: () => api.replicationRPO(), refetchInterval: 3000 });
+  const health = useQuery({ queryKey: ["gateway-health"], queryFn: () => api.gatewayHealth(), refetchInterval: pollMs });
+  const rpo = useQuery({ queryKey: ["replication-rpo"], queryFn: () => api.replicationRPO(), refetchInterval: pollMs });
   const connections = useQuery({ queryKey: ["gateway-connections"], queryFn: async () => (await api.listGatewayConnections()).connections });
   const buckets = useQuery({ queryKey: ["buckets"], queryFn: async () => (await api.listBuckets()).buckets });
   const rules = useQuery({ queryKey: ["replication-rules"], queryFn: async () => (await api.listReplicationRules()).rules });
   const jobs = useQuery({ queryKey: ["sync-jobs"], queryFn: async () => (await api.listSyncJobs()).jobs });
-  const queue = useQuery({ queryKey: ["repl-queue"], queryFn: async () => (await api.listReplicationQueue("pending")).tasks, refetchInterval: 5000 });
-  const failedQueue = useQuery({ queryKey: ["repl-queue-failed"], queryFn: async () => (await api.listReplicationQueue("failed")).tasks, refetchInterval: 5000 });
+  const queue = useQuery({ queryKey: ["repl-queue"], queryFn: async () => (await api.listReplicationQueue("pending")).tasks, refetchInterval: pollMs });
+  const failedQueue = useQuery({ queryKey: ["repl-queue-failed"], queryFn: async () => (await api.listReplicationQueue("failed")).tasks, refetchInterval: pollMs });
 
   const retryFailed = useMutation({
     mutationFn: () => api.retryFailedReplication(),

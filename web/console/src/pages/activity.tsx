@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ColumnDef } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
-import { Circle, Download, RefreshCw } from "lucide-react";
+import { Circle, Download, RefreshCw, ShieldCheck, Stamp } from "lucide-react";
 import { api, type ActivityEvent } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { DataTable } from "@/components/data-table";
+import { TableSkeleton } from "@/components/page-skeleton";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -85,6 +88,7 @@ function actionLabel(value: string, t: (key: string) => string): string {
 
 export function ActivityPage() {
   const { t, i18n } = useTranslation(["activity", "common"]);
+  const queryClient = useQueryClient();
   const [period, setPeriod] = useState("7d");
   const [action, setAction] = useState("");
   const [userFilter, setUserFilter] = useState("");
@@ -113,10 +117,41 @@ export function ActivityPage() {
   const [live, setLive] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [packing, setPacking] = useState(false);
+  const [verifyMessage, setVerifyMessage] = useState<string | null>(null);
   const auditStatus = useQuery({
     queryKey: ["audit-status"],
     queryFn: () => api.auditStatus(),
     refetchInterval: 15000,
+  });
+  const verifyChain = useMutation({
+    mutationFn: () => api.auditVerify(),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: ["audit-status"] });
+      if (result.ok) {
+        const message = t("activity:chain.verifyOk", { records: result.records });
+        setVerifyMessage(message);
+        toast.success(message);
+      } else {
+        const findings = result.findings?.length ?? 0;
+        const message = t("activity:chain.verifyFailed", { findings });
+        setVerifyMessage(message);
+        toast.error(message);
+      }
+    },
+    onError: (e: Error) => {
+      setVerifyMessage(e.message);
+      toast.error(e.message || t("activity:chain.verifyError"));
+    },
+  });
+  const createCheckpoint = useMutation({
+    mutationFn: () => api.auditCheckpoint(),
+    onSuccess: (checkpoint) => {
+      void queryClient.invalidateQueries({ queryKey: ["audit-status"] });
+      void activity.refetch();
+      const message = t("activity:chain.checkpointOk", { seq: checkpoint.seq ?? auditStatus.data?.seq ?? 0 });
+      toast.success(message);
+    },
+    onError: (e: Error) => toast.error(e.message || t("activity:chain.checkpointError")),
   });
   useEffect(() => {
     setLive(!activity.isFetching);
@@ -236,14 +271,53 @@ export function ActivityPage() {
         }
       />
 
-      {auditStatus.data && (
-        <p className="mb-4 text-sm text-muted-foreground">
-          {t("activity:chain.status", {
-            seq: auditStatus.data.seq,
-            checkpoints: auditStatus.data.checkpoints,
-          })}
-        </p>
-      )}
+      <Card className="mb-5">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="success">
+                <span className="status-dot status-dot-ok" />
+                {t("activity:chain.bannerTitle")}
+              </Badge>
+              {auditStatus.data ? (
+                <span className="metric-value text-sm text-muted-foreground">
+                  {t("activity:chain.status", {
+                    seq: auditStatus.data.seq,
+                    checkpoints: auditStatus.data.checkpoints,
+                  })}
+                </span>
+              ) : (
+                <span className="text-sm text-muted-foreground">{t("common:loading")}</span>
+              )}
+            </div>
+            {auditStatus.data?.hash ? (
+              <p className="break-all font-mono text-xs text-muted-foreground">
+                {t("activity:chain.headHash", { hash: auditStatus.data.hash })}
+              </p>
+            ) : null}
+            {verifyMessage ? <p className="text-sm">{verifyMessage}</p> : null}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => verifyChain.mutate()}
+              disabled={verifyChain.isPending}
+            >
+              <ShieldCheck className="h-4 w-4" />
+              {t("activity:chain.verify")}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => createCheckpoint.mutate()}
+              disabled={createCheckpoint.isPending}
+            >
+              <Stamp className="h-4 w-4" />
+              {t("activity:chain.checkpoint")}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-2">
@@ -298,7 +372,7 @@ export function ActivityPage() {
       </div>
 
       {activity.isLoading ? (
-        <p className="text-muted-foreground">{t("activity:loading")}</p>
+        <TableSkeleton />
       ) : (
         <>
           <DataTable

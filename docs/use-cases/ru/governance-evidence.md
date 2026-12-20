@@ -1,6 +1,6 @@
 **[English](../en/governance-evidence.md)** | Русский
 
-# Пакет доказательств (чеклист оператора)
+# Архив аудита (чеклист оператора)
 
 Соберите **доказательства для оператора** к RFP / проверке ИБ: что хранится, кто что сделал и что сейчас защищает Object Lock.
 
@@ -30,7 +30,7 @@
    GET /api/v1/activity/export?format=csv&period=30d&bucket=backups
    ```
    Сам экспорт пишется как `activity_exported`.
-7. **Подписанный пакет доказательств** — Activity → **Пакет доказательств**, или `POST /api/v1/evidence-pack`, или `storage-cli evidence-pack`.
+7. **Подписанный архив аудита**: Журнал, **Архив аудита**, либо `POST /api/v1/evidence-pack`, либо `storage-cli evidence-pack`.
 
 В zip:
 

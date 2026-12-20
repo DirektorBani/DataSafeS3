@@ -10,7 +10,7 @@
   "addr": "Адрес Vault",
   "addrHint": "Адрес вашего Vault, например https://vault.example:8200. Все узлы берут его из общих настроек, пока на узле не задана своя переменная окружения.",
   "auth": "Способ входа",
-  "authHint": "Обычно AppRole: Vault выдаёт узлу Role ID и Secret ID. Токен — один секрет из файла или из этой формы.",
+  "authHint": "Обычно AppRole: Vault выдаёт узлу Role ID и Secret ID. Токен это один секрет из файла или из этой формы.",
   "approle": "AppRole (Role ID и Secret ID)",
   "token": "Токен",
   "roleId": "Role ID",

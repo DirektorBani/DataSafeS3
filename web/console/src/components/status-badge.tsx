@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
 
 type Status = "ok" | "warning" | "error" | "info" | "demo";
 
@@ -19,5 +20,17 @@ export function StatusBadge({ status, label }: { status: Status; label?: string 
     info: "secondary",
     demo: "outline",
   };
-  return <Badge variant={variants[status]}>{label ?? statusLabels[status]}</Badge>;
+  const dots: Record<Status, string> = {
+    ok: "status-dot-ok",
+    warning: "status-dot-warn",
+    error: "status-dot-error",
+    info: "bg-muted-foreground",
+    demo: "bg-muted-foreground",
+  };
+  return (
+    <Badge variant={variants[status]}>
+      <span className={cn("status-dot", dots[status])} />
+      {label ?? statusLabels[status]}
+    </Badge>
+  );
 }

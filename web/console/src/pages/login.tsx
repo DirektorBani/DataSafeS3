@@ -31,7 +31,17 @@ export function LoginPage() {
   const [webauthnRequired, setWebauthnRequired] = useState(false);
   const [webauthnAvailable, setWebauthnAvailable] = useState(false);
   const totpRemaining = useTotpCountdown();
-  const oidc = useQueryOIDC();
+  const oidcQuery = useQuery({
+    queryKey: ["oidc-config"],
+    queryFn: () => api.getOIDCConfig(),
+    staleTime: 30_000,
+    retry: 2,
+  });
+  const oidcEnabled = Boolean(oidcQuery.data?.enabled);
+  const oidcIssuerError =
+    oidcEnabled && oidcQuery.data?.issuer_reachable === false
+      ? oidcQuery.data.issuer_error ?? "unreachable"
+      : undefined;
   const loginOptions = useQuery({
     queryKey: ["auth-login-options"],
     queryFn: () => api.getLoginOptions(),
@@ -173,17 +183,18 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-4">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(800px_360px_at_50%_-10%,hsl(var(--primary)/0.16),transparent_60%)]" />
       <div className="absolute right-4 top-4">
         <LanguageSwitcher />
       </div>
-      <Card className="w-full max-w-md">
+      <Card className="relative w-full max-w-md border-border/80">
         <CardHeader className="space-y-3 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary/12 text-primary">
             {mfaStep ? (
-              <ShieldCheck className="h-6 w-6 text-primary" />
+              <ShieldCheck className="h-6 w-6" />
             ) : (
-              <Database className="h-6 w-6 text-primary" />
+              <Database className="h-6 w-6" />
             )}
           </div>
           <CardTitle className="text-2xl">{mfaStep ? t("title.mfa") : t("title.brand")}</CardTitle>
@@ -327,16 +338,24 @@ export function LoginPage() {
               )}
             </>
           )}
-          {oidc.enabled && !mfaStep && (
+          {oidcEnabled && !mfaStep && (
             <>
-              {oidc.issuerError && (
+              {oidcIssuerError && (
                 <p className="mt-4 text-sm text-destructive">{t("error.oidcIssuerUnreachable")}</p>
               )}
+              <div className="relative my-4">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase tracking-wide">
+                  <span className="bg-card px-2 text-muted-foreground">{t("actions.or")}</span>
+                </div>
+              </div>
               <Button
                 variant="outline"
-                className="mt-4 w-full"
-                disabled={!!oidc.issuerError}
-                title={oidc.issuerError ? t("error.oidcIssuerUnreachable") : undefined}
+                className="w-full"
+                disabled={!!oidcIssuerError}
+                title={oidcIssuerError ? t("error.oidcIssuerUnreachable") : undefined}
                 onClick={() => { window.location.href = "/api/v1/auth/oidc/login"; }}
               >
                 {t("actions.signInSso")}
@@ -352,22 +371,4 @@ export function LoginPage() {
       </Card>
     </div>
   );
-}
-
-function useQueryOIDC() {
-  const [state, setState] = useState<{ enabled: boolean; issuerError?: string }>({ enabled: false });
-  useEffect(() => {
-    api.getOIDCConfig()
-      .then((c) => {
-        setState({
-          enabled: c.enabled,
-          issuerError:
-            c.enabled && c.issuer_reachable === false
-              ? c.issuer_error ?? "unreachable"
-              : undefined,
-        });
-      })
-      .catch(() => {});
-  }, []);
-  return state;
 }

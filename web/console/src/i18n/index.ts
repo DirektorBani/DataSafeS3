@@ -22,7 +22,6 @@ import enSiteRepl from "@/locales/en/siteRepl.json";
 import enWebhooks from "@/locales/en/webhooks.json";
 import enActivity from "@/locales/en/activity.json";
 import enGateway from "@/locales/en/gateway.json";
-import enComingSoon from "@/locales/en/comingSoon.json";
 import enAdminSettings from "@/locales/en/adminSettings.json";
 import enLayout from "@/locales/en/layout.json";
 import enSearch from "@/locales/en/search.json";
@@ -54,7 +53,6 @@ import ruSiteRepl from "@/locales/ru/siteRepl.json";
 import ruWebhooks from "@/locales/ru/webhooks.json";
 import ruActivity from "@/locales/ru/activity.json";
 import ruGateway from "@/locales/ru/gateway.json";
-import ruComingSoon from "@/locales/ru/comingSoon.json";
 import ruAdminSettings from "@/locales/ru/adminSettings.json";
 import ruLayout from "@/locales/ru/layout.json";
 import ruSearch from "@/locales/ru/search.json";
@@ -100,7 +98,6 @@ const namespaces = [
   "webhooks",
   "activity",
   "gateway",
-  "comingSoon",
   "adminSettings",
   "layout",
   "search",
@@ -140,7 +137,6 @@ const enResources = {
   webhooks: enWebhooks,
   activity: enActivity,
   gateway: enGateway,
-  comingSoon: enComingSoon,
   adminSettings: enAdminSettings,
   layout: enLayout,
   search: enSearch,
@@ -178,7 +174,6 @@ void i18n.use(initReactI18next).init({
       webhooks: ruWebhooks,
       activity: ruActivity,
       gateway: ruGateway,
-      comingSoon: ruComingSoon,
       adminSettings: ruAdminSettings,
       layout: ruLayout,
       search: ruSearch,

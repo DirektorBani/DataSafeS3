@@ -3,7 +3,7 @@ English | **[Русский](../../ru/user-guide/README.md)**
 # DataSafeS3 (Датасейф S3) User Guide
 
 **Author:** Ilya Trachuk  
-**Last updated:** 2026-06-18
+**Last updated:** 2026-12-20
 
 Single entry point for DataSafeS3 users and administrators. This document is self-contained: from installation through LDAP/SSO, monitoring, and troubleshooting.
 
@@ -1340,7 +1340,7 @@ Stop: `scripts\stop-ldap-keycloak-test.cmd` (full reset: `--remove`).
 
 Metrics: **HTTP / S3** row (RPS, counts, storage, latency, errors, top buckets), **Host** row (disk, CPU, memory, network, Postgres lag), and **Event delivery** (queue, rates, lag, bridge restarts). Prometheus: http://localhost:9090 (usually no manual sign-in).
 
-For regular users, **Usage** in the console is enough.
+For regular users, **Usage** in the console is enough: Top-N buckets by size or object count, plus a searchable table.
 
 ---
 

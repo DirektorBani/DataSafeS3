@@ -17,16 +17,36 @@
     "yourBucketStorage": "Your bucket storage",
     "totalByBucket": "Total size by bucket",
     "growth": "Storage growth",
-    "last30Days": "Daily snapshots (last 30 days)"
+    "last30Days": "Daily snapshots (last 30 days)",
+    "growthEmpty": "No snapshot data yet."
+  },
+  "gauge": {
+    "description": "Ranked buckets by the selected metric. Remaining buckets roll up into Others.",
+    "topLabel": "Top buckets",
+    "metricLabel": "Ranking metric",
+    "top5": "Top 5",
+    "top10": "Top 10",
+    "top20": "Top 20",
+    "byStorage": "Storage",
+    "byObjects": "Objects",
+    "others": "Others ({{count}})"
+  },
+  "table": {
+    "title": "Bucket usage",
+    "description": "Search, sort, and page through every bucket.",
+    "pagination": "{{shown}} of {{total}} · page {{page}} of {{pages}}",
+    "pageSize": "{{count}} / page"
   },
   "loading": "Loading bucket usage...",
   "searchPlaceholder": "Search buckets...",
+  "searchPlaceholderAdmin": "Search buckets or owners...",
   "empty": "No buckets yet.",
   "columns": {
     "bucket": "Bucket",
     "owner": "Owner",
     "objects": "Objects",
     "size": "Size",
+    "share": "Share",
     "lastActivity": "Last activity"
   }
 }

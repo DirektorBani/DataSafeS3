@@ -32,6 +32,7 @@ All notable changes to DataSafeS3 are documented in this file.
 - Postgres migrations for this release are numbered `031`–`035` (`object_integrity`, `audit_chain`, `audit_client_cert`, `bucket_replication`, `bucket_inventory`).
 - The bit-rot scrubber heals a production erasure object by reconstructing shards and rewriting a checksum-matching copy.
 - Installers, Compose, Helm charts, and documentation pins default to `v2.0.0`.
+- **Web console.** Responsive shell: collapsible desktop sidebar, slide-out menu on narrow screens, top bar with breadcrumbs, theme, and RU/EN. Dashboard health strip shows cluster nodes, audit chain head, scrubber status, and storage usage. Activity has **Verify chain** (`GET /api/v1/audit/verify`) and **Create checkpoint** (`POST /api/v1/audit/checkpoint`). Usage ranks buckets in a Top 5 / 10 / 20 bar gauge, rolls the rest into Others, and keeps a searchable, sortable, paginated table with storage share. Login loads the public OIDC config without a session token so the SSO button appears when OIDC is enabled. Pages load with `React.lazy`; vendor chunks split Recharts, Radix, TanStack, and i18next. Gateway and site-replication polling is 12 seconds and pauses when the tab is hidden.
 
 ### Fixed
 

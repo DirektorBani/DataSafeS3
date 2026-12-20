@@ -138,6 +138,34 @@ export type AuditStatus = {
   siem_enabled?: boolean;
 };
 
+export type AuditVerifyFinding = {
+  kind: string;
+  seq?: number;
+  id?: string;
+  message: string;
+};
+
+export type AuditVerifyResult = {
+  ok: boolean;
+  records: number;
+  checkpoints?: number;
+  head_seq?: number;
+  head_hash?: string;
+  findings?: AuditVerifyFinding[];
+};
+
+export type AuditCheckpoint = {
+  id: string;
+  seq: number;
+  last_hash: string;
+  record_count: number;
+  created_at: string;
+  prev_checkpoint_hash?: string;
+  hash: string;
+  public_key: string;
+  signature: string;
+};
+
 export type UsageSummary = {
   bucket_count: number;
   object_count: number;
@@ -1565,10 +1593,31 @@ export const api = {
   },
 
   auditStatus: () => fetchJSON<AuditStatus>("/audit/status"),
-  auditVerify: () =>
-    fetchJSON<{ ok: boolean; records: number; findings?: Array<{ kind: string; message: string }> }>(
-      "/audit/verify"
-    ),
+  auditVerify: async (): Promise<AuditVerifyResult> => {
+    const headers = new Headers({ "X-DataSafe-Channel": "console" });
+    const token = getToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const res = await fetch(`${API_BASE}/audit/verify`, { headers });
+    const text = await res.text();
+    let body: AuditVerifyResult | Record<string, unknown> = {};
+    try {
+      body = text ? (JSON.parse(text) as AuditVerifyResult) : {};
+    } catch {
+      throw new ApiError(text || res.statusText, res.status);
+    }
+    if (res.status === 409) {
+      return body as AuditVerifyResult;
+    }
+    if (!res.ok) {
+      const message = typeof (body as { error?: string }).error === "string"
+        ? (body as { error: string }).error
+        : text || res.statusText;
+      throw new ApiError(message, res.status, body as Record<string, unknown>);
+    }
+    return body as AuditVerifyResult;
+  },
+  auditCheckpoint: () =>
+    fetchJSON<AuditCheckpoint & { ok?: boolean }>("/audit/checkpoint", { method: "POST" }),
   downloadEvidencePack: async (body?: { bucket?: string; prefix?: string; period?: string }) => {
     const headers = new Headers({ "Content-Type": "application/json" });
     const token = getToken();
@@ -2000,10 +2049,23 @@ export const api = {
       method: "DELETE",
     }),
 
-  getOIDCConfig: () =>
-    fetchJSON<{ enabled: boolean; issuer?: string; issuer_reachable?: boolean; issuer_error?: string }>(
-      "/auth/oidc/config"
-    ),
+  getOIDCConfig: async () => {
+    const res = await fetch(`${API_BASE}/auth/oidc/config`, {
+      headers: { "X-DataSafe-Channel": "console" },
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new ApiError(text || res.statusText, res.status);
+    }
+    const data = (await res.json()) as {
+      enabled?: boolean | string;
+      issuer?: string;
+      issuer_reachable?: boolean;
+      issuer_error?: string;
+    };
+    const enabled = data.enabled === true || data.enabled === "true" || data.enabled === "1";
+    return { ...data, enabled };
+  },
   getLoginOptions: () =>
     fetchJSON<{
       local_login_enabled: boolean;

@@ -20,15 +20,15 @@
     "eventsSinkRecovered": "Доставка событий восстановлена",
     "objectDeleteBlocked": "Удаление заблокировано",
     "objectLockChanged": "Object Lock изменён",
-    "objectRetentionSet": "Retention объекта задан",
-    "versioningChanged": "Versioning изменён",
-    "activityExported": "Activity экспортирован",
-    "inventoryExported": "Inventory экспортирован",
+    "objectRetentionSet": "Срок хранения объекта задан",
+    "versioningChanged": "Версионирование изменено",
+    "activityExported": "Журнал экспортирован",
+    "inventoryExported": "Инвентаризация экспортирована",
     "webhookCreated": "Вебхук создан",
     "webhookDeleted": "Вебхук удалён",
     "shareCreated": "Ссылка создана",
-    "mfaEnabled": "MFA включена",
-    "mfaDisabled": "MFA отключена"
+    "mfaEnabled": "2FA включена",
+    "mfaDisabled": "2FA отключена"
   },
   "title": "Активность",
   "description": "Журнал аудита операций хранилища и администрирования. Обновляется каждые 5 секунд.",
@@ -37,16 +37,25 @@
   "export": {
     "csv": "Экспорт CSV",
     "json": "Экспорт JSON",
-    "done": "Выгрузка activity скачана",
-    "failed": "Не удалось выгрузить activity"
+    "done": "Выгрузка журнала скачана",
+    "failed": "Не удалось выгрузить журнал"
   },
   "evidence": {
-    "button": "Пакет доказательств",
-    "done": "Подписанный пакет доказательств скачан",
-    "failed": "Не удалось скачать пакет доказательств"
+    "button": "Архив аудита",
+    "done": "Подписанный архив аудита скачан",
+    "failed": "Не удалось скачать архив аудита"
   },
   "chain": {
-    "status": "Голова хеш-цепочки {{seq}} · подписанных контрольных точек: {{checkpoints}}"
+    "status": "Последняя запись цепочки {{seq}}, контрольных точек: {{checkpoints}}",
+    "bannerTitle": "Цепочка аудита",
+    "headHash": "Хеш последней записи {{hash}}",
+    "verify": "Проверить цепочку",
+    "checkpoint": "Создать контрольную точку",
+    "verifyOk": "Цепочка проверена, записей: {{records}}",
+    "verifyFailed": "Проверка цепочки не пройдена, замечаний: {{findings}}",
+    "verifyError": "Не удалось проверить цепочку",
+    "checkpointOk": "Контрольная точка создана на записи {{seq}}",
+    "checkpointError": "Не удалось создать контрольную точку"
   },
   "filters": {
     "period": "Период",

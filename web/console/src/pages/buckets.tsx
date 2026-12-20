@@ -10,6 +10,8 @@ import { api, type Bucket } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { DataTable } from "@/components/data-table";
+import { TableSkeleton } from "@/components/page-skeleton";
+import { EmptyState } from "@/components/empty-state";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -301,7 +303,20 @@ export function BucketsPage() {
           {buckets.error instanceof Error ? buckets.error.message : t("buckets:toast.failed")}
         </p>
       ) : buckets.isLoading ? (
-        <p className="text-muted-foreground">{t("buckets:loading")}</p>
+        <TableSkeleton />
+      ) : (buckets.data?.length ?? 0) === 0 ? (
+        <EmptyState
+          icon={FolderOpen}
+          title={emptyMessage}
+          action={
+            tab === "owned" ? (
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="h-4 w-4" />
+                {t("buckets:actions.create")}
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <DataTable
           columns={columns}

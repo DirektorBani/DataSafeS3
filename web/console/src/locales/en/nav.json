@@ -1,6 +1,7 @@
 {
   "section": {
     "console": "Console",
+    "operations": "Operations",
     "administration": "Administration",
     "tenantAdmin": "Tenant admin"
   },

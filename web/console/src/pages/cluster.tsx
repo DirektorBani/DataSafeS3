@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Copy, Link2, Plus, ShieldOff, Trash2 } from "lucide-react";
+import { Copy, Link2, Plus, Server, ShieldOff, Trash2 } from "lucide-react";
 import { api, type SiteReplicationRule, type TrustedCluster } from "@/lib/api";
 import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/empty-state";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -95,33 +97,57 @@ export function ClusterPage() {
   const remoteClusters = (trusted.data?.clusters ?? []).filter((c) => !c.is_local);
   const selected = detail.data?.cluster;
 
+  if (status.isLoading) {
+    return (
+      <div>
+        <PageHeader title={t("title")} description={t("description")} />
+        <PageSkeleton />
+      </div>
+    );
+  }
+
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader title={t("title")} description={t("description")} />
 
       {status.data && (
         <>
-          <Card className="mb-6">
+          <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("config.title")}</CardTitle>
               <CardDescription>{t("config.description")}</CardDescription>
             </CardHeader>
-            <CardContent className="text-sm space-y-2">
-              <p>{t("distributedMode")} {status.data.distributed_mode ? t("distributed.enabled") : t("distributed.single")}</p>
-              <p>{t("erasureCoding")} {status.data.erasure ? t("erasure.active") : status.data.erasure_coding_planned ? t("erasure.planned") : t("erasure.notConfigured")}</p>
+            <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <p className="text-muted-foreground">{t("distributedMode")}</p>
+                <p className="font-medium">{status.data.distributed_mode ? t("distributed.enabled") : t("distributed.single")}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">{t("erasureCoding")}</p>
+                <p className="font-medium">{status.data.erasure ? t("erasure.active") : status.data.erasure_coding_planned ? t("erasure.planned") : t("erasure.notConfigured")}</p>
+              </div>
               {status.data.object_backend && (
-                <p>{t("objectBackend")}: {status.data.object_backend}{status.data.erasure_degraded ? ` (${t("erasure.degraded")})` : ""}</p>
+                <div>
+                  <p className="text-muted-foreground">{t("objectBackend")}</p>
+                  <p className="font-medium">{status.data.object_backend}{status.data.erasure_degraded ? ` (${t("erasure.degraded")})` : ""}</p>
+                </div>
               )}
               {status.data.ha_enabled && (
-                <p>{t("haLeader")}: {status.data.is_leader ? t("leader.yes") : t("leader.no")} ({status.data.node_id})</p>
+                <div>
+                  <p className="text-muted-foreground">{t("haLeader")}</p>
+                  <p className="font-medium">{status.data.is_leader ? t("leader.yes") : t("leader.no")} ({status.data.node_id})</p>
+                </div>
               )}
               {status.data.disk_paths?.length > 0 && (
-                <p>{t("diskPaths")} {status.data.disk_paths.join(", ")}</p>
+                <div className="sm:col-span-2">
+                  <p className="text-muted-foreground">{t("diskPaths")}</p>
+                  <p className="font-medium">{status.data.disk_paths.join(", ")}</p>
+                </div>
               )}
             </CardContent>
           </Card>
           {status.data.erasure && (
-            <Card className="mb-6">
+            <Card>
               <CardHeader>
                 <CardTitle className="text-base">{t("erasure.poolTitle")}</CardTitle>
                 <CardDescription>{t("erasure.poolDescription")}</CardDescription>
@@ -155,16 +181,19 @@ export function ClusterPage() {
               </CardContent>
             </Card>
           )}
-          <Card className="mb-6">
+          <Card>
             <CardHeader><CardTitle className="text-base">{t("nodes.title")}</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {status.data.nodes.map((n) => (
-                <div key={n.id} className="flex items-center justify-between rounded border p-3">
+                <div key={n.id} className="flex items-center justify-between rounded-lg border p-3">
                   <div>
                     <p className="font-medium">{n.id}</p>
                     <p className="text-xs text-muted-foreground">{n.address} — {n.role}</p>
                   </div>
-                  <Badge variant={n.status === "healthy" ? "default" : "secondary"}>{n.status ?? t("node.unknown")}</Badge>
+                  <Badge variant={n.status === "healthy" || !n.status ? "success" : "secondary"}>
+                    <span className={`status-dot ${n.status === "healthy" || !n.status ? "status-dot-ok" : "status-dot-warn"}`} />
+                    {n.status ?? t("node.unknown")}
+                  </Badge>
                 </div>
               ))}
             </CardContent>
@@ -172,7 +201,7 @@ export function ClusterPage() {
         </>
       )}
 
-      <Card className="mb-6">
+      <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("trusted.title")}</CardTitle>
           <CardDescription>{t("trusted.description")}</CardDescription>
@@ -184,7 +213,7 @@ export function ClusterPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 md:grid-cols-2 mb-6">
+      <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">{t("pairing.addTitle")}</CardTitle>
@@ -261,7 +290,7 @@ export function ClusterPage() {
       )}
 
       {remoteClusters.length === 0 && !trusted.isLoading && (
-        <p className="text-sm text-muted-foreground">{t("trusted.empty")}</p>
+        <EmptyState icon={Server} title={t("trusted.empty")} />
       )}
     </div>
   );

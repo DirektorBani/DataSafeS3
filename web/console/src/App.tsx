@@ -1,35 +1,38 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { AppLayout } from "@/layouts/app-layout";
 import { LoginPage } from "@/pages/login";
-import { SetupPage } from "@/pages/setup";
-import { DashboardPage } from "@/pages/dashboard";
-import { BucketsPage } from "@/pages/buckets";
-import { BucketDetailPage } from "@/pages/bucket-detail";
-import { AccessKeysPage } from "@/pages/access-keys";
-import { PolicyPage } from "@/pages/policy";
-import { ActivityPage } from "@/pages/activity";
-import { UsagePage } from "@/pages/usage";
-import { UsersPage } from "@/pages/users";
-import { WebhooksPage } from "@/pages/webhooks";
-import { SettingsLayout } from "@/components/settings/SettingsLayout";
-import { BucketSettingsPage } from "@/pages/settings-buckets";
-import { AdministratorSettingsPage } from "@/pages/settings-system";
-import { SecuritySettingsPage } from "@/pages/settings-security";
-import { EventDeliveryPage } from "@/pages/settings-events";
-import { KMSSettingsPage } from "@/pages/settings-kms";
-import { MigrateSettingsPage } from "@/pages/settings-migrate";
-import { IntegritySettingsPage } from "@/pages/settings-integrity";
-import { ProfilePage } from "@/pages/profile";
-import { GatewayPage } from "@/pages/gateway";
-import { FederationPage } from "@/pages/federation";
-import { ClusterPage } from "@/pages/cluster";
-import { SiteReplicationPage } from "@/pages/site-replication";
-import { TenantsPage } from "@/pages/tenants";
-import { TeamsPage } from "@/pages/teams";
-import { PublicSharePage } from "@/pages/public-share";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { api, isMfaSetupRequired } from "@/lib/api";
+
+const SetupPage = lazy(() => import("@/pages/setup").then((m) => ({ default: m.SetupPage })));
+const DashboardPage = lazy(() => import("@/pages/dashboard").then((m) => ({ default: m.DashboardPage })));
+const BucketsPage = lazy(() => import("@/pages/buckets").then((m) => ({ default: m.BucketsPage })));
+const BucketDetailPage = lazy(() => import("@/pages/bucket-detail").then((m) => ({ default: m.BucketDetailPage })));
+const AccessKeysPage = lazy(() => import("@/pages/access-keys").then((m) => ({ default: m.AccessKeysPage })));
+const PolicyPage = lazy(() => import("@/pages/policy").then((m) => ({ default: m.PolicyPage })));
+const ActivityPage = lazy(() => import("@/pages/activity").then((m) => ({ default: m.ActivityPage })));
+const UsagePage = lazy(() => import("@/pages/usage").then((m) => ({ default: m.UsagePage })));
+const UsersPage = lazy(() => import("@/pages/users").then((m) => ({ default: m.UsersPage })));
+const WebhooksPage = lazy(() => import("@/pages/webhooks").then((m) => ({ default: m.WebhooksPage })));
+const SettingsLayout = lazy(() => import("@/components/settings/SettingsLayout").then((m) => ({ default: m.SettingsLayout })));
+const BucketSettingsPage = lazy(() => import("@/pages/settings-buckets").then((m) => ({ default: m.BucketSettingsPage })));
+const AdministratorSettingsPage = lazy(() => import("@/pages/settings-system").then((m) => ({ default: m.AdministratorSettingsPage })));
+const SecuritySettingsPage = lazy(() => import("@/pages/settings-security").then((m) => ({ default: m.SecuritySettingsPage })));
+const EventDeliveryPage = lazy(() => import("@/pages/settings-events").then((m) => ({ default: m.EventDeliveryPage })));
+const KMSSettingsPage = lazy(() => import("@/pages/settings-kms").then((m) => ({ default: m.KMSSettingsPage })));
+const MigrateSettingsPage = lazy(() => import("@/pages/settings-migrate").then((m) => ({ default: m.MigrateSettingsPage })));
+const IntegritySettingsPage = lazy(() => import("@/pages/settings-integrity").then((m) => ({ default: m.IntegritySettingsPage })));
+const ProfilePage = lazy(() => import("@/pages/profile").then((m) => ({ default: m.ProfilePage })));
+const GatewayPage = lazy(() => import("@/pages/gateway").then((m) => ({ default: m.GatewayPage })));
+const FederationPage = lazy(() => import("@/pages/federation").then((m) => ({ default: m.FederationPage })));
+const ClusterPage = lazy(() => import("@/pages/cluster").then((m) => ({ default: m.ClusterPage })));
+const SiteReplicationPage = lazy(() => import("@/pages/site-replication").then((m) => ({ default: m.SiteReplicationPage })));
+const TenantsPage = lazy(() => import("@/pages/tenants").then((m) => ({ default: m.TenantsPage })));
+const TeamsPage = lazy(() => import("@/pages/teams").then((m) => ({ default: m.TeamsPage })));
+const PublicSharePage = lazy(() => import("@/pages/public-share").then((m) => ({ default: m.PublicSharePage })));
 
 function AdminRoute({ children }: { children: React.ReactNode }) {
   const { isAdmin } = useAuth();
@@ -64,7 +67,7 @@ function RequireMfaSetup({ children }: { children: React.ReactNode }) {
     queryFn: () => api.getMe(),
     staleTime: 15_000,
   });
-  if (isLoading) return null;
+  if (isLoading) return <PageSkeleton />;
   const required = isMfaSetupRequired() || me?.mfa_setup_required;
   if (required && !me?.mfa_enabled && location.pathname !== "/profile") {
     return <Navigate to="/profile" replace />;
@@ -75,7 +78,7 @@ function RequireMfaSetup({ children }: { children: React.ReactNode }) {
 function RequireSetupComplete({ children }: { children: React.ReactNode }) {
   const { isAdmin } = useAuth();
   const { data, isLoading } = useSetupStatus();
-  if (isLoading) return null;
+  if (isLoading) return <PageSkeleton />;
   if (isAdmin && data?.needs_setup) {
     return <Navigate to="/setup" replace />;
   }
@@ -85,7 +88,7 @@ function RequireSetupComplete({ children }: { children: React.ReactNode }) {
 function PostLoginRedirect() {
   const { isAdmin } = useAuth();
   const { data, isLoading } = useSetupStatus();
-  if (isLoading) return null;
+  if (isLoading) return <PageSkeleton />;
   if (isAdmin && data?.needs_setup) {
     return <Navigate to="/setup" replace />;
   }
@@ -94,11 +97,15 @@ function PostLoginRedirect() {
 
 function SetupRoute() {
   const { data, isLoading } = useSetupStatus();
-  if (isLoading) return null;
+  if (isLoading) return <PageSkeleton />;
   if (!data?.needs_setup && !data?.needs_password_change) {
     return <Navigate to="/" replace />;
   }
   return <SetupPage />;
+}
+
+function LazyPage({ children }: { children: React.ReactNode }) {
+  return <Suspense fallback={<PageSkeleton />}>{children}</Suspense>;
 }
 
 export function App() {
@@ -114,11 +121,20 @@ export function App() {
         path="/setup"
         element={
           <ProtectedRoute>
-            <SetupRoute />
+            <LazyPage>
+              <SetupRoute />
+            </LazyPage>
           </ProtectedRoute>
         }
       />
-      <Route path="/share/:token" element={<PublicSharePage />} />
+      <Route
+        path="/share/:token"
+        element={
+          <LazyPage>
+            <PublicSharePage />
+          </LazyPage>
+        }
+      />
       <Route
         element={
           <ProtectedRoute>
@@ -130,19 +146,21 @@ export function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<DashboardPage />} />
-        <Route path="buckets" element={<BucketsPage />} />
-        <Route path="buckets/:bucketName" element={<BucketDetailPage />} />
-        <Route path="keys" element={<AccessKeysPage />} />
-        <Route path="usage" element={<UsagePage />} />
-        <Route path="profile" element={<ProfilePage />} />
-        <Route path="federation" element={<AdminRoute><FederationPage /></AdminRoute>} />
-        <Route path="cluster" element={<AdminRoute><ClusterPage /></AdminRoute>} />
+        <Route index element={<LazyPage><DashboardPage /></LazyPage>} />
+        <Route path="buckets" element={<LazyPage><BucketsPage /></LazyPage>} />
+        <Route path="buckets/:bucketName" element={<LazyPage><BucketDetailPage /></LazyPage>} />
+        <Route path="keys" element={<LazyPage><AccessKeysPage /></LazyPage>} />
+        <Route path="usage" element={<LazyPage><UsagePage /></LazyPage>} />
+        <Route path="profile" element={<LazyPage><ProfilePage /></LazyPage>} />
+        <Route path="federation" element={<AdminRoute><LazyPage><FederationPage /></LazyPage></AdminRoute>} />
+        <Route path="cluster" element={<AdminRoute><LazyPage><ClusterPage /></LazyPage></AdminRoute>} />
         <Route
           path="site-replication"
           element={
             <AdminRoute>
-              <SiteReplicationPage />
+              <LazyPage>
+                <SiteReplicationPage />
+              </LazyPage>
             </AdminRoute>
           }
         />
@@ -150,7 +168,9 @@ export function App() {
           path="admin/policy"
           element={
             <AdminRoute>
-              <PolicyPage />
+              <LazyPage>
+                <PolicyPage />
+              </LazyPage>
             </AdminRoute>
           }
         />
@@ -158,7 +178,9 @@ export function App() {
           path="admin/activity"
           element={
             <AdminRoute>
-              <ActivityPage />
+              <LazyPage>
+                <ActivityPage />
+              </LazyPage>
             </AdminRoute>
           }
         />
@@ -168,7 +190,9 @@ export function App() {
           path="admin/users"
           element={
             <AdminRoute>
-              <UsersPage />
+              <LazyPage>
+                <UsersPage />
+              </LazyPage>
             </AdminRoute>
           }
         />
@@ -176,7 +200,9 @@ export function App() {
           path="admin/webhooks"
           element={
             <AdminRoute>
-              <WebhooksPage />
+              <LazyPage>
+                <WebhooksPage />
+              </LazyPage>
             </AdminRoute>
           }
         />
@@ -184,7 +210,9 @@ export function App() {
           path="admin/teams"
           element={
             <AdminRoute>
-              <TeamsPage />
+              <LazyPage>
+                <TeamsPage />
+              </LazyPage>
             </AdminRoute>
           }
         />
@@ -192,7 +220,9 @@ export function App() {
           path="admin/tenants"
           element={
             <TenantAdminRoute>
-              <TenantsPage />
+              <LazyPage>
+                <TenantsPage />
+              </LazyPage>
             </TenantAdminRoute>
           }
         />
@@ -200,7 +230,9 @@ export function App() {
           path="gateway"
           element={
             <AdminRoute>
-              <GatewayPage />
+              <LazyPage>
+                <GatewayPage />
+              </LazyPage>
             </AdminRoute>
           }
         />
@@ -212,18 +244,20 @@ export function App() {
           path="admin/settings"
           element={
             <AdminRoute>
-              <SettingsLayout />
+              <LazyPage>
+                <SettingsLayout />
+              </LazyPage>
             </AdminRoute>
           }
         >
           <Route index element={<Navigate to="buckets" replace />} />
-          <Route path="buckets" element={<BucketSettingsPage />} />
-          <Route path="system" element={<AdministratorSettingsPage />} />
-          <Route path="security" element={<SecuritySettingsPage />} />
-          <Route path="events" element={<EventDeliveryPage />} />
-          <Route path="kms" element={<KMSSettingsPage />} />
-          <Route path="migrate" element={<MigrateSettingsPage />} />
-          <Route path="integrity" element={<IntegritySettingsPage />} />
+          <Route path="buckets" element={<LazyPage><BucketSettingsPage /></LazyPage>} />
+          <Route path="system" element={<LazyPage><AdministratorSettingsPage /></LazyPage>} />
+          <Route path="security" element={<LazyPage><SecuritySettingsPage /></LazyPage>} />
+          <Route path="events" element={<LazyPage><EventDeliveryPage /></LazyPage>} />
+          <Route path="kms" element={<LazyPage><KMSSettingsPage /></LazyPage>} />
+          <Route path="migrate" element={<LazyPage><MigrateSettingsPage /></LazyPage>} />
+          <Route path="integrity" element={<LazyPage><IntegritySettingsPage /></LazyPage>} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

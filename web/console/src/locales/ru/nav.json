@@ -1,6 +1,7 @@
 {
   "section": {
     "console": "Консоль",
+    "operations": "Эксплуатация",
     "administration": "Администрирование",
     "tenantAdmin": "Админ тенанта"
   },

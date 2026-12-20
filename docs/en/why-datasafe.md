@@ -2,7 +2,7 @@ English | **[Русский](../ru/why-datasafe.md)**
 
 # Why DataSafeS3?
 
-DataSafeS3 exists so organizations can **manage data, users, and storage governance from a single self-hosted platform** — with full control over where bytes live and who can access them.
+DataSafeS3 stores objects, users, and storage policy on infrastructure you operate. The administrator of the install decides where bytes live and who can read them.
 
 ---
 

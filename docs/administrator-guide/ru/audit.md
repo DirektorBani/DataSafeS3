@@ -12,7 +12,7 @@ DataSafeS3 записывает административные и data-plane �
 - Изменения настроек, входы
 - Создание share links
 - Триггеры репликации Gateway
-- Создание контрольной точки и пакета доказательств (`audit_checkpoint`, `evidence_pack_created`)
+- Создание контрольной точки и архива аудита (`audit_checkpoint`, `evidence_pack_created`)
 
 ## Защита от подмены
 
@@ -42,7 +42,7 @@ storage-cli audit checkpoint
 
 **Администрирование → Activity** — фильтр по действию, пользователю, ресурсу; **Export CSV / JSON** скачивает отфильтрованный трейл (только admin). CSV содержит `seq`, `prev_hash` и `hash`. Сам экспорт пишется как `activity_exported`.
 
-**Пакет доказательств** скачивает zip: цепочка activity, контрольные точки, снимок inventory, конфигурация Object Lock, ссылка на SBOM и подписанный `manifest.json`.
+**Архив аудита** скачивает zip: цепочка журнала, контрольные точки, снимок инвентаризации, конфигурация Object Lock, ссылка на SBOM и подписанный `manifest.json`.
 
 Смена Object Lock / retention и отказ удаления: `object_lock_changed`, `object_retention_set`, `versioning_changed`, `object_delete_blocked` (Admin JSON delete и S3 SigV4 `DeleteObject`).
 
@@ -62,7 +62,7 @@ GET  /api/v1/inventory/jobs/{id}
 GET  /api/v1/inventory/jobs/{id}/download
 ```
 
-Чеклист оператора: [Пакет доказательств](../../use-cases/ru/governance-evidence.md).
+Чеклист оператора: [Архив аудита](../../use-cases/ru/governance-evidence.md).
 
 ## Хранение activity
 

@@ -30,6 +30,25 @@
     "title": "Storage growth",
     "description": "Daily storage snapshots",
     "empty": "No snapshot data yet.",
+    "emptyHint": "Usage snapshots appear after the first objects are stored.",
     "series": "Storage"
+  },
+  "health": {
+    "cluster": "Cluster / HA",
+    "clusterValue": "{{online}} / {{total}} nodes online",
+    "haLeader": "This node is the HA leader",
+    "haStandby": "This node is on standby",
+    "singleNode": "Single-node deployment",
+    "audit": "Audit hash chain",
+    "auditValue": "Head {{seq}}",
+    "auditHint": "{{checkpoints}} signed checkpoints",
+    "integrity": "Bit-rot scrubber",
+    "scrubRunning": "Scan running",
+    "scrubIdle": "Idle, integrity checks enabled",
+    "scrubDisabled": "Scrubber disabled",
+    "integrityHint": "{{objects}} objects checked · {{corruptions}} corruptions",
+    "storage": "Storage usage",
+    "storageHint": "{{buckets}} buckets · {{objects}} objects",
+    "unavailable": "Unavailable"
   }
 }

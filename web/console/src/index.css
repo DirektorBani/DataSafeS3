@@ -5,9 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  /* Keep the Tailwind v3 default font stacks so the UI renders as before. */
-  --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-sans: "Inter", "Geist", "Segoe UI", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono: "Geist Mono", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
@@ -36,32 +35,20 @@
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
 
+  --color-success: hsl(var(--success));
+  --color-warning: hsl(var(--warning));
+
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
+
+  --shadow-surface: 0 1px 2px hsl(var(--shadow) / 0.06), 0 8px 24px hsl(var(--shadow) / 0.04);
 }
 
-/*
-  The default border color has changed to `currentcolor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
 @layer base {
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
-  }
-
-  /* Tailwind v3 preflight compatibility (official v4 upgrade guide). */
   input::placeholder,
   textarea::placeholder {
-    color: var(--color-gray-400);
+    color: hsl(var(--muted-foreground) / 0.8);
   }
 
   button:not(:disabled),
@@ -70,12 +57,6 @@
   }
 }
 
-/*
-  Tailwind v4 changed space-x/space-y to add margin to the end of every child
-  except the last. Many forms here put an inline <label> before an input, where
-  a bottom margin has no effect, so restore the v3 selector and specificity
-  (top margin on every visible child after the first).
-*/
 @utility space-y-* {
   & > :not([hidden]) ~ :not([hidden]) {
     margin-block-start: calc(var(--spacing) * --value(number));
@@ -100,48 +81,58 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 210 28% 97.4%;
+    --foreground: 222 32% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 222 32% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
-    --radius: 0.5rem;
+    --popover-foreground: 222 32% 10%;
+    --primary: 192 78% 28%;
+    --primary-foreground: 180 40% 98%;
+    --secondary: 210 22% 94%;
+    --secondary-foreground: 222 28% 16%;
+    --muted: 210 20% 94.5%;
+    --muted-foreground: 215 14% 38%;
+    --accent: 192 32% 93%;
+    --accent-foreground: 192 70% 18%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 158 64% 32%;
+    --warning: 36 92% 40%;
+    --border: 214 18% 86%;
+    --input: 214 18% 84%;
+    --ring: 192 78% 32%;
+    --radius: 0.7rem;
+    --shadow: 222 32% 10%;
+    --sidebar: 210 24% 98.5%;
+    --topbar: 0 0% 100%;
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 6.5%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 6.5%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 50.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+    --background: 222 28% 7%;
+    --foreground: 210 28% 96%;
+    --card: 222 24% 10%;
+    --card-foreground: 210 28% 96%;
+    --popover: 222 24% 11%;
+    --popover-foreground: 210 28% 96%;
+    --primary: 186 72% 48%;
+    --primary-foreground: 192 80% 8%;
+    --secondary: 220 18% 16%;
+    --secondary-foreground: 210 24% 94%;
+    --muted: 220 16% 15%;
+    --muted-foreground: 215 14% 68%;
+    --accent: 192 24% 16%;
+    --accent-foreground: 186 60% 82%;
+    --destructive: 0 68% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 158 58% 46%;
+    --warning: 38 90% 56%;
+    --border: 218 16% 18%;
+    --input: 218 16% 20%;
+    --ring: 186 72% 48%;
+    --shadow: 222 40% 2%;
+    --sidebar: 222 26% 8.5%;
+    --topbar: 222 24% 9%;
   }
 }
 
@@ -149,7 +140,58 @@
   * {
     @apply border-border;
   }
+
+  html {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    background-image:
+      radial-gradient(1200px 480px at 0% -10%, hsl(var(--primary) / 0.08), transparent 55%),
+      radial-gradient(900px 420px at 100% 0%, hsl(192 70% 40% / 0.05), transparent 50%);
+  }
+
+  .tabular-nums,
+  .metric-value,
+  code,
+  kbd {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .surface-card {
+    @apply rounded-xl border bg-card text-card-foreground;
+    box-shadow: var(--shadow-surface);
+  }
+
+  .status-dot {
+    @apply inline-block h-2 w-2 rounded-full;
+  }
+
+  .status-dot-ok {
+    background: hsl(var(--success));
+    box-shadow: 0 0 0 3px hsl(var(--success) / 0.16);
+  }
+
+  .status-dot-warn {
+    background: hsl(var(--warning));
+    box-shadow: 0 0 0 3px hsl(var(--warning) / 0.16);
+  }
+
+  .status-dot-error {
+    background: hsl(var(--destructive));
+    box-shadow: 0 0 0 3px hsl(var(--destructive) / 0.16);
+  }
+
+  .app-sidebar {
+    background: hsl(var(--sidebar));
+  }
+
+  .app-topbar {
+    background: hsl(var(--topbar) / 0.92);
+    backdrop-filter: blur(12px);
   }
 }

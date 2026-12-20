@@ -13,7 +13,7 @@ test.describe("governance evidence pack", () => {
       timeout: 20_000,
     });
     await expect(page.getByRole("button", { name: /export json|экспорт json/i })).toBeVisible();
-    await expect(page.getByRole("button", { name: /evidence pack|пакет доказательств/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /evidence pack|архив аудита/i })).toBeVisible();
   });
 
   test("bucket settings shows storage inventory export", async ({ page, request, baseURL }) => {

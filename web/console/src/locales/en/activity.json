@@ -46,7 +46,16 @@
     "failed": "Evidence pack download failed"
   },
   "chain": {
-    "status": "Hash chain head {{seq}} · {{checkpoints}} signed checkpoints"
+    "status": "Hash chain head {{seq}} · {{checkpoints}} signed checkpoints",
+    "bannerTitle": "Audit hash chain",
+    "headHash": "Head hash {{hash}}",
+    "verify": "Verify chain",
+    "checkpoint": "Create checkpoint",
+    "verifyOk": "Hash chain verified · {{records}} records",
+    "verifyFailed": "Hash chain verification failed · {{findings}} findings",
+    "verifyError": "Could not verify the hash chain",
+    "checkpointOk": "Signed checkpoint created at seq {{seq}}",
+    "checkpointError": "Could not create a checkpoint"
   },
   "filters": {
     "period": "Period",

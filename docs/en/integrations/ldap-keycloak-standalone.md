@@ -239,7 +239,7 @@ scripts\stop-ldap-keycloak-test.cmd --remove
 
 DataSafeS3 connects to LDAP and OIDC **from the server**, not from the browser. If the container cannot resolve `host.docker.internal`:
 
-- **Docker Desktop (Windows/macOS):** name usually works out of the box.
+- **Docker Desktop (Windows/macOS):** the name usually resolves without extra setup.
 - **Linux:** add to `docker-compose.yml` for `storage-server`:
   ```yaml
   extra_hosts:

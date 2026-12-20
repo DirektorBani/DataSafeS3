@@ -36,8 +36,8 @@
     "renamed": "Переименовано",
     "folderDeleted": "Удалено объектов: {{count}}",
     "deleteFailed": "Не удалось удалить",
-    "folderNotEmpty": "Папка не пуста — включите рекурсивное удаление",
-    "folderNotEmptyCount": "Папка не пуста ({{count}} объектов) — включите рекурсивное удаление"
+    "folderNotEmpty": "Папка не пуста. Включите рекурсивное удаление.",
+    "folderNotEmptyCount": "Папка не пуста ({{count}} объектов). Включите рекурсивное удаление."
   },
   "invalidBucket": "Некорректный бакет.",
   "backToBuckets": "Назад к бакетам",
@@ -117,15 +117,15 @@
     "destHint": "Если указан бакет назначения, отчёт дополнительно записывается туда объектом. Скачивание в браузере всё равно выполняется. Для daily и weekly бакет назначения обязателен.",
     "destDone": "Также записано {{key}} в бакет {{bucket}}",
     "exportCsv": "Экспорт CSV",
-    "export": "Выгрузить inventory",
+    "export": "Выгрузить инвентаризацию",
     "format": "Формат",
     "schedule": "Расписание",
     "scheduleManual": "Вручную",
     "scheduleDaily": "Ежедневно",
     "scheduleWeekly": "Еженедельно",
     "addressingHint": "Клиенты S3 могут использовать path-style или virtual-hosted URL вида bucket.s3.example.com, если задан STORAGE_S3_DOMAIN.",
-    "done": "Inventory скачан ({{count}} объектов)",
-    "failed": "Не удалось выгрузить inventory"
+    "done": "Инвентаризация скачана ({{count}} объектов)",
+    "failed": "Не удалось выгрузить инвентаризацию"
   },
   "select": {
     "title": "S3 Select",

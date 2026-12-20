@@ -30,6 +30,25 @@
     "title": "Рост хранилища",
     "description": "Ежедневные снимки объёма",
     "empty": "Пока нет данных для графика.",
+    "emptyHint": "Снимки использования появятся после сохранения первых объектов.",
     "series": "Хранилище"
+  },
+  "health": {
+    "cluster": "Кластер / HA",
+    "clusterValue": "{{online}} / {{total}} узлов в сети",
+    "haLeader": "Этот узел лидер HA",
+    "haStandby": "Этот узел в режиме ожидания",
+    "singleNode": "Одноузловая установка",
+    "audit": "Цепочка аудита",
+    "auditValue": "Запись {{seq}}",
+    "auditHint": "Контрольных точек: {{checkpoints}}",
+    "integrity": "Проверка целостности",
+    "scrubRunning": "Проверка выполняется",
+    "scrubIdle": "Ожидание, проверка включена",
+    "scrubDisabled": "Проверка выключена",
+    "integrityHint": "Проверено объектов: {{objects}} · повреждений: {{corruptions}}",
+    "storage": "Использование хранилища",
+    "storageHint": "{{buckets}} бакетов · {{objects}} объектов",
+    "unavailable": "Недоступно"
   }
 }
