@@ -105,7 +105,7 @@ The product combines **S3-compatible storage**, a **web console**, **enterprise 
 | **Collaboration** | Personal web workspace, bucket/folder sharing, presigned links; desktop sync (`datasafe-sync` CLI + optional Tauri UI) |
 | **Observability** | Prometheus metrics and Grafana dashboards |
 | **Production trust** | Release images on GitVerse with CycloneDX SBOM per release, nightly regression CI |
-| **High availability lab** | Erasure object backend, Postgres metadata HA + leader lock, site replication, **trusted cluster pairing**, failover scripts. CE lab foundation, not production multi-AZ — [HA reference](docs/operations-guide/en/reference-deployment-2node.md) |
+| **Erasure and HA** | Multi-node Reed-Solomon pools (`2+1`–`8+4`), quorum, heal, expand; Postgres metadata HA + leader lock, site replication, **trusted cluster pairing**, failover scripts — [erasure](docs/operations-guide/en/erasure.md) |
 
 Подробнее о ценности продукта: [Why DataSafeS3](docs/why-datasafe.md) · [RU](docs/ru/why-datasafe.md)
 

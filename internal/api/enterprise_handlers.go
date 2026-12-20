@@ -1071,6 +1071,13 @@ func (s *Server) handleClusterStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	if h := storage.HealthOf(r.Context(), s.backend); obCfg.Backend == "erasure" {
 		body["erasure_degraded"] = h.Degraded
+		body["erasure_coding_planned"] = false
+	}
+	if eb := s.erasureBackend(); eb != nil {
+		st := eb.Status(r.Context())
+		body["erasure"] = st
+		body["erasure_degraded"] = st.Degraded
+		body["erasure_coding_planned"] = false
 	}
 	if s.haLeader != nil && s.haLeader.Enabled() {
 		body["ha_enabled"] = true

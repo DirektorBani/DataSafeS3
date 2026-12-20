@@ -7,14 +7,16 @@ type ShardCodec interface {
 	Decode(shards [][]byte, origLen int) ([]byte, error)
 }
 
-// NewCodec selects XOR (dev) or Reed-Solomon (production) codec.
+// NewCodec selects XOR (legacy lab) or Reed-Solomon (production N+M schemes).
 func NewCodec(layoutName string) (ShardCodec, error) {
-	switch layoutName {
-	case "production", "prod", "4+2":
-		return NewRSCodec(ProductionLayout())
-	default:
-		return xorCodec{layout: DevLayout()}, nil
+	layout, kind, err := ParseLayout(layoutName)
+	if err != nil {
+		return nil, err
 	}
+	if kind == CodecXOR {
+		return xorCodec{layout: layout}, nil
+	}
+	return NewRSCodec(layout)
 }
 
 type xorCodec struct {

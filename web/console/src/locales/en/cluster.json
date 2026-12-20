@@ -3,7 +3,7 @@
   "description": "Local HA nodes and trusted remote clusters (mTLS pairing).",
   "config": {
     "title": "Configuration",
-    "description": "Erasure coding is planned; configure nodes in Admin → Settings → Administrator settings."
+    "description": "Cluster nodes and the erasure pool. Configure disk paths in Admin → Settings → Administrator settings."
   },
   "distributedMode": "Distributed mode:",
   "distributed": {
@@ -14,7 +14,25 @@
   "erasure": {
     "planned": "planned",
     "notConfigured": "not configured",
-    "degraded": "degraded"
+    "degraded": "degraded",
+    "active": "active",
+    "poolTitle": "Erasure pool",
+    "poolDescription": "Reed-Solomon sets, drive health, quorum, heal, and rebalance.",
+    "layout": "Scheme",
+    "sets": "Erasure sets",
+    "writeQuorum": "Write quorum",
+    "readQuorum": "Read quorum",
+    "drives": "Drives online",
+    "nodes": "Nodes online",
+    "degradedObjects": "Degraded objects",
+    "heal": "Heal",
+    "rebalance": "Rebalance",
+    "running": "running",
+    "idle": "idle",
+    "health": "Pool health",
+    "healthy": "healthy",
+    "online": "online",
+    "offline": "offline"
   },
   "objectBackend": "Object backend",
   "haLeader": "HA leader",

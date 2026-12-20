@@ -29,7 +29,7 @@ Admin credentials:
 		return nil
 	}
 	endpoint := strings.TrimRight(envOr("DATASAFE_ENDPOINT", "S3FORK_ENDPOINT", "http://127.0.0.1:9000"), "/")
-	token, err := adminToken(endpoint)
+	token, err := adminToken()
 	if err != nil {
 		return err
 	}
@@ -67,40 +67,6 @@ func flagValue(args []string, name string) string {
 		}
 	}
 	return ""
-}
-
-func adminToken(endpoint string) (string, error) {
-	if tok := strings.TrimSpace(os.Getenv("DATASAFE_ADMIN_TOKEN")); tok != "" {
-		return tok, nil
-	}
-	user := envOr("DATASAFE_ADMIN_USER", "", "admin")
-	pass := envOr("DATASAFE_ADMIN_PASSWORD", "", "admin")
-	body, _ := json.Marshal(map[string]string{"username": user, "password": pass})
-	req, err := http.NewRequest(http.MethodPost, endpoint+"/api/v1/admin/login", bytes.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("admin login HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
-	}
-	var out struct {
-		Token string `json:"token"`
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return "", err
-	}
-	if out.Token == "" {
-		return "", fmt.Errorf("admin login returned no token")
-	}
-	return out.Token, nil
 }
 
 func scrubGET(endpoint, token, path, out string) error {

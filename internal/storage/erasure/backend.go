@@ -4,14 +4,17 @@ import (
 	"context"
 	"crypto/md5"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/DirektorBani/datasafe/internal/observability"
@@ -25,22 +28,47 @@ type Config struct {
 	ReadOnly  bool
 	Staging   string // FS staging dir for buckets/multipart
 	HealEvery time.Duration
+	NodeID    string
+	Peers     map[string]string // nodeID -> base URL
+	PeerToken string
+	PoolID    string
+	PoolFile  string
+	TLS       *tls.Config
 }
 
 type objectMeta struct {
-	OrigLen     int    `json:"orig_len"`
-	ContentType string `json:"content_type,omitempty"`
+	OrigLen     int      `json:"orig_len"`
+	ContentType string   `json:"content_type,omitempty"`
+	Generation  uint64   `json:"generation,omitempty"`
+	ETag        string   `json:"etag,omitempty"`
+	Layout      string   `json:"layout,omitempty"`
+	Codec       string   `json:"codec,omitempty"`
+	SetID       string   `json:"set_id,omitempty"`
+	Checksums   []string `json:"checksums,omitempty"`
 }
 
-// Backend stores object bytes as erasure-coded shards across paths.
+// Backend stores object bytes as erasure-coded shards across drives and nodes.
 type Backend struct {
-	paths    []string
-	codec    ShardCodec
-	layout   Layout
-	staging  *storage.FSBackend
-	readOnly bool
-	mu       sync.RWMutex
-	health   storage.BackendHealth
+	paths     []string
+	codec     ShardCodec
+	layout    Layout
+	codecKind string
+	staging   *storage.FSBackend
+	readOnly  bool
+	nodeID    string
+	peerToken string
+	peers     map[string]string
+	poolFile  string
+	pool      *Pool
+	transport *hybridTransport
+	mu        sync.RWMutex
+	health    storage.BackendHealth
+	objMu     sync.Map // object key -> *sync.Mutex
+
+	healRunning      atomic.Bool
+	rebalanceRunning atomic.Bool
+	rebalancePct     atomic.Uint64 // 0-10000 => 0.00-100.00
+	degradedCount    atomic.Int64
 }
 
 // OpenBackend creates an erasure backend with optional heal worker registration.
@@ -53,42 +81,96 @@ func OpenBackend(cfg Config) (*Backend, error) {
 		return nil, err
 	}
 	layout := codec.Layout()
-	if len(cfg.Paths) < layout.total() {
-		return nil, fmt.Errorf("erasure: need at least %d paths, got %d", layout.total(), len(cfg.Paths))
+	_, kind, err := ParseLayout(cfg.Layout)
+	if err != nil {
+		return nil, err
 	}
-	for _, p := range cfg.Paths {
-		if cfg.ReadOnly {
-			if _, err := os.Stat(p); err != nil && !os.IsNotExist(err) {
-				return nil, err
-			}
-		} else if err := os.MkdirAll(p, 0o755); err != nil {
+	nodeID := strings.TrimSpace(cfg.NodeID)
+	if nodeID == "" {
+		nodeID = "local"
+	}
+	if cfg.PoolID == "" {
+		cfg.PoolID = "default"
+	}
+	if cfg.PoolFile == "" && cfg.Staging != "" {
+		cfg.PoolFile = filepath.Join(filepath.Dir(cfg.Staging), "erasure-pool.json")
+	}
+
+	drives := drivesFromPaths(cfg.Paths, nodeID, cfg.Peers)
+	var pool *Pool
+	if cfg.PoolFile != "" {
+		if loaded, err := loadPoolFile(cfg.PoolFile); err == nil {
+			pool = loaded
+			attachEndpoints(pool, cfg.Peers)
+		}
+	}
+	if pool == nil {
+		pool, err = BuildPool(cfg.PoolID, layout, kind, drives)
+		if err != nil {
 			return nil, err
 		}
 	}
+
+	tr := newHybridTransport(nodeID, cfg.PeerToken, cfg.TLS)
+	for _, d := range pool.AllDrives() {
+		if tr.isLocal(d) {
+			if cfg.ReadOnly {
+				if _, err := os.Stat(d.Path); err != nil && !os.IsNotExist(err) {
+					return nil, err
+				}
+			} else if err := os.MkdirAll(d.Path, 0o755); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	var staging *storage.FSBackend
-	var err2 error
 	if cfg.ReadOnly {
-		staging, err2 = storage.OpenFSBackend(cfg.Staging)
+		staging, err = storage.OpenFSBackend(cfg.Staging)
 	} else {
-		staging, err2 = storage.NewFSBackend(cfg.Staging)
+		staging, err = storage.NewFSBackend(cfg.Staging)
 	}
-	if err2 != nil {
-		return nil, err2
+	if err != nil {
+		return nil, err
 	}
+
+	localPaths := make([]string, 0, len(cfg.Paths))
+	for _, d := range pool.AllDrives() {
+		if tr.isLocal(d) {
+			localPaths = append(localPaths, d.Path)
+		}
+	}
+	if len(localPaths) == 0 {
+		localPaths = cfg.Paths
+	}
+
 	b := &Backend{
-		paths:    cfg.Paths,
-		codec:    codec,
-		layout:   layout,
-		staging:  staging,
-		readOnly: cfg.ReadOnly,
+		paths:     localPaths,
+		codec:     codec,
+		layout:    layout,
+		codecKind: kind,
+		staging:   staging,
+		readOnly:  cfg.ReadOnly,
+		nodeID:    nodeID,
+		peerToken: cfg.PeerToken,
+		peers:     cfg.Peers,
+		poolFile:  cfg.PoolFile,
+		pool:      pool,
+		transport: tr,
+	}
+	if !cfg.ReadOnly {
+		_ = savePoolFile(cfg.PoolFile, pool)
 	}
 	b.refreshHealth(context.Background())
 	return b, nil
 }
 
-func (b *Backend) shardDir(bucket, key, versionID string) string {
-	rel := storageKeyPath(bucket, key, versionID)
-	return rel
+func (b *Backend) lockObject(bucket, key, versionID string) func() {
+	k := bucket + "\x00" + key + "\x00" + versionID
+	v, _ := b.objMu.LoadOrStore(k, &sync.Mutex{})
+	m := v.(*sync.Mutex)
+	m.Lock()
+	return m.Unlock
 }
 
 func storageKeyPath(bucket, key, versionID string) string {
@@ -96,24 +178,35 @@ func storageKeyPath(bucket, key, versionID string) string {
 	if key == "" {
 		key = "_empty"
 	}
-	rel := filepath.Join(bucket, filepath.FromSlash(key))
+	rel := path.Join(bucket, key)
 	if versionID != "" {
-		rel = filepath.Join(rel, "versions", versionID)
+		rel = path.Join(rel, "versions", versionID)
 	}
 	return rel
 }
 
-func (b *Backend) shardPath(pathIdx int, bucket, key, versionID string, shard int) string {
-	return filepath.Join(b.paths[pathIdx], b.shardDir(bucket, key, versionID), fmt.Sprintf("shard-%d.bin", shard))
+func shardRel(bucket, key, versionID string, shard int) string {
+	return path.Join(storageKeyPath(bucket, key, versionID), fmt.Sprintf("shard-%d.bin", shard))
 }
 
-func (b *Backend) metaPath(pathIdx int, bucket, key, versionID string) string {
-	return filepath.Join(b.paths[pathIdx], b.shardDir(bucket, key, versionID), "meta.json")
+func shardGenRel(bucket, key, versionID string, shard int, gen uint64) string {
+	return path.Join(storageKeyPath(bucket, key, versionID), fmt.Sprintf("shard-%d.g%d.bin", shard, gen))
 }
 
-// writeMeta stores object metadata on every erasure path so losing paths[0] alone
-// cannot make a recoverable object unreadable.
-func (b *Backend) writeMeta(bucket, key, versionID string, meta objectMeta) error {
+func metaRel(bucket, key, versionID string) string {
+	return path.Join(storageKeyPath(bucket, key, versionID), "meta.json")
+}
+
+func (b *Backend) setForMeta(meta objectMeta, bucket, key, versionID string) *Set {
+	if meta.SetID != "" {
+		if s := b.pool.SetByID(meta.SetID); s != nil {
+			return s
+		}
+	}
+	return b.pool.Place(bucket, key, versionID)
+}
+
+func (b *Backend) writeMetaQuorum(ctx context.Context, set *Set, bucket, key, versionID string, meta objectMeta) error {
 	if b.readOnly {
 		return fmt.Errorf("read-only")
 	}
@@ -121,32 +214,11 @@ func (b *Backend) writeMeta(bucket, key, versionID string, meta objectMeta) erro
 	if err != nil {
 		return err
 	}
-	var firstErr error
+	rel := metaRel(bucket, key, versionID)
 	ok := 0
-	for i := range b.paths {
-		path := b.metaPath(i, bucket, key, versionID)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			if firstErr == nil {
-				firstErr = err
-			}
-			continue
-		}
-		tmp, err := tempSibling(path)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = err
-			}
-			continue
-		}
-		if err := os.WriteFile(tmp, data, 0o644); err != nil {
-			os.Remove(tmp)
-			if firstErr == nil {
-				firstErr = err
-			}
-			continue
-		}
-		if err := os.Rename(tmp, path); err != nil {
-			os.Remove(tmp)
+	var firstErr error
+	for _, d := range set.Drives {
+		if err := b.transport.Put(ctx, d, rel, data); err != nil {
 			if firstErr == nil {
 				firstErr = err
 			}
@@ -154,24 +226,50 @@ func (b *Backend) writeMeta(bucket, key, versionID string, meta objectMeta) erro
 		}
 		ok++
 	}
-	// Quorum: at least one full copy beyond a single disk — prefer majority of paths.
-	need := (len(b.paths) + 1) / 2
-	if need < 1 {
-		need = 1
-	}
-	if ok < need {
+	if ok < b.layout.WriteQuorum() {
 		if firstErr != nil {
-			return fmt.Errorf("erasure meta write: %d/%d paths ok: %w", ok, len(b.paths), firstErr)
+			return fmt.Errorf("%w: meta %d/%d: %v", ErrQuorum, ok, len(set.Drives), firstErr)
 		}
-		return fmt.Errorf("erasure meta write: %d/%d paths ok", ok, len(b.paths))
+		return fmt.Errorf("%w: meta %d/%d", ErrQuorum, ok, len(set.Drives))
 	}
 	return nil
 }
 
-func (b *Backend) readMeta(bucket, key, versionID string) (objectMeta, error) {
+func (b *Backend) readMeta(ctx context.Context, bucket, key, versionID string) (objectMeta, *Set, error) {
+	// Probe every set: after expansion an object may still live on its original set.
+	var best objectMeta
+	var bestSet *Set
+	found := false
 	var lastErr error
-	for i := range b.paths {
-		data, err := os.ReadFile(b.metaPath(i, bucket, key, versionID))
+	for i := range b.pool.Sets {
+		set := &b.pool.Sets[i]
+		meta, err := b.readMetaFromSet(ctx, set, bucket, key, versionID)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if !found || meta.Generation > best.Generation {
+			best = meta
+			bestSet = set
+			found = true
+		}
+	}
+	if found {
+		return best, bestSet, nil
+	}
+	if lastErr != nil {
+		return objectMeta{}, nil, lastErr
+	}
+	return objectMeta{}, nil, storage.ErrNotFound
+}
+
+func (b *Backend) readMetaFromSet(ctx context.Context, set *Set, bucket, key, versionID string) (objectMeta, error) {
+	rel := metaRel(bucket, key, versionID)
+	var best objectMeta
+	found := false
+	var lastErr error
+	for _, d := range set.Drives {
+		data, err := b.transport.Get(ctx, d, rel)
 		if err != nil {
 			if os.IsNotExist(err) {
 				lastErr = storage.ErrNotFound
@@ -185,7 +283,13 @@ func (b *Backend) readMeta(bucket, key, versionID string) (objectMeta, error) {
 			lastErr = err
 			continue
 		}
-		return meta, nil
+		if !found || meta.Generation > best.Generation {
+			best = meta
+			found = true
+		}
+	}
+	if found {
+		return best, nil
 	}
 	if lastErr != nil {
 		return objectMeta{}, lastErr
@@ -193,32 +297,17 @@ func (b *Backend) readMeta(bucket, key, versionID string) (objectMeta, error) {
 	return objectMeta{}, storage.ErrNotFound
 }
 
-func (b *Backend) metaModTime(bucket, key, versionID string) time.Time {
-	for i := range b.paths {
-		st, err := os.Stat(b.metaPath(i, bucket, key, versionID))
-		if err == nil {
-			return st.ModTime().UTC()
-		}
-	}
-	return time.Now().UTC()
-}
-
-func (b *Backend) removeAllMeta(bucket, key, versionID string) {
-	for i := range b.paths {
-		path := b.metaPath(i, bucket, key, versionID)
-		_ = os.Remove(path)
-		_ = os.Remove(filepath.Dir(path))
-	}
-}
-
 func (b *Backend) PutObject(ctx context.Context, bucket, key string, r io.Reader, size int64, contentType string) (string, error) {
 	return b.PutObjectVersion(ctx, bucket, key, "", r, size, contentType)
 }
 
-func (b *Backend) PutObjectVersion(_ context.Context, bucket, key, versionID string, r io.Reader, size int64, contentType string) (string, error) {
+func (b *Backend) PutObjectVersion(ctx context.Context, bucket, key, versionID string, r io.Reader, size int64, contentType string) (string, error) {
 	if b.readOnly {
 		return "", fmt.Errorf("read-only")
 	}
+	unlock := b.lockObject(bucket, key, versionID)
+	defer unlock()
+
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return "", err
@@ -227,21 +316,81 @@ func (b *Backend) PutObjectVersion(_ context.Context, bucket, key, versionID str
 		return "", fmt.Errorf("size mismatch: expected %d got %d", size, len(data))
 	}
 	etag := `"` + hex.EncodeToString(md5Sum(data)) + `"`
+
+	var gen uint64 = 1
+	if prev, _, err := b.readMeta(ctx, bucket, key, versionID); err == nil {
+		gen = prev.Generation + 1
+		if gen == 0 {
+			gen = 1
+		}
+	}
+
+	set := b.pool.Place(bucket, key, versionID)
+	if set == nil {
+		return "", fmt.Errorf("erasure: empty pool")
+	}
+
 	shards, err := b.codec.Encode(data)
 	if err != nil {
 		return "", err
 	}
+	checksums := make([]string, len(shards))
+	ok := 0
+	var firstErr error
 	for i, shard := range shards {
-		path := b.shardPath(i, bucket, key, versionID, i)
-		if err := writeShard(path, shard); err != nil {
-			return "", err
+		checksums[i] = checksumHex(shard)
+		wrapped := WrapShard(gen, shard)
+		rel := shardGenRel(bucket, key, versionID, i, gen)
+		if err := b.transport.Put(ctx, set.Drives[i], rel, wrapped); err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
 		}
+		ok++
 	}
-	if err := b.writeMeta(bucket, key, versionID, objectMeta{OrigLen: len(data), ContentType: contentType}); err != nil {
+	if ok < b.layout.WriteQuorum() {
+		b.cleanupGen(ctx, set, bucket, key, versionID, gen)
+		if firstErr != nil {
+			return "", fmt.Errorf("%w: wrote %d/%d shards: %v", ErrQuorum, ok, len(shards), firstErr)
+		}
+		return "", fmt.Errorf("%w: wrote %d/%d shards", ErrQuorum, ok, len(shards))
+	}
+
+	meta := objectMeta{
+		OrigLen:     len(data),
+		ContentType: contentType,
+		Generation:  gen,
+		ETag:        etag,
+		Layout:      b.layout.String(),
+		Codec:       b.codecKind,
+		SetID:       set.ID,
+		Checksums:   checksums,
+	}
+	if err := b.writeMetaQuorum(ctx, set, bucket, key, versionID, meta); err != nil {
+		b.cleanupGen(ctx, set, bucket, key, versionID, gen)
 		return "", err
 	}
-	b.refreshHealth(context.Background())
+	b.promoteGen(ctx, set, bucket, key, versionID, gen)
+	b.refreshHealth(ctx)
 	return etag, nil
+}
+
+func (b *Backend) cleanupGen(ctx context.Context, set *Set, bucket, key, versionID string, gen uint64) {
+	for i, d := range set.Drives {
+		_ = b.transport.Delete(ctx, d, shardGenRel(bucket, key, versionID, i, gen))
+	}
+}
+
+func (b *Backend) promoteGen(ctx context.Context, set *Set, bucket, key, versionID string, gen uint64) {
+	for i, d := range set.Drives {
+		blob, err := b.transport.Get(ctx, d, shardGenRel(bucket, key, versionID, i, gen))
+		if err != nil {
+			continue
+		}
+		_ = b.transport.Put(ctx, d, shardRel(bucket, key, versionID, i), blob)
+		_ = b.transport.Delete(ctx, d, shardGenRel(bucket, key, versionID, i, gen))
+	}
 }
 
 func md5Sum(data []byte) []byte {
@@ -277,34 +426,63 @@ func writeShard(path string, data []byte) error {
 	return nil
 }
 
-func (b *Backend) readShards(bucket, key, versionID string) ([][]byte, objectMeta, error) {
-	meta, err := b.readMeta(bucket, key, versionID)
-	if err != nil {
-		return nil, objectMeta{}, err
-	}
-	total := b.layout.total()
+func (b *Backend) readShards(ctx context.Context, set *Set, bucket, key, versionID string, meta objectMeta) ([][]byte, int, error) {
+	total := b.layout.Total()
 	shards := make([][]byte, total)
-	for i := 0; i < total; i++ {
-		path := b.shardPath(i, bucket, key, versionID, i)
-		data, err := os.ReadFile(path)
-		if err != nil {
-			if os.IsNotExist(err) {
-				shards[i] = nil
-				continue
-			}
-			return nil, objectMeta{}, err
+	valid := 0
+	for i := 0; i < total && i < len(set.Drives); i++ {
+		payload, ok := b.readOneShard(ctx, set.Drives[i], bucket, key, versionID, i, meta.Generation)
+		if !ok {
+			continue
 		}
-		shards[i] = data
+		if len(meta.Checksums) == total && meta.Checksums[i] != "" && checksumHex(payload) != meta.Checksums[i] {
+			continue
+		}
+		shards[i] = payload
+		valid++
 	}
-	return shards, meta, nil
+	if valid < b.layout.ReadQuorum() {
+		return nil, valid, fmt.Errorf("%w: have %d valid shards, need %d", ErrQuorum, valid, b.layout.ReadQuorum())
+	}
+	return shards, valid, nil
+}
+
+func (b *Backend) readOneShard(ctx context.Context, d Drive, bucket, key, versionID string, idx int, gen uint64) ([]byte, bool) {
+	try := []string{shardRel(bucket, key, versionID, idx)}
+	if gen > 0 {
+		try = append([]string{shardGenRel(bucket, key, versionID, idx, gen)}, try...)
+	}
+	for _, rel := range try {
+		blob, err := b.transport.Get(ctx, d, rel)
+		if err != nil {
+			continue
+		}
+		g, payload, _, err := UnwrapShard(blob)
+		if err != nil {
+			observability.IncErasureBitrot()
+			continue
+		}
+		if gen > 0 && g > 0 && g != gen {
+			continue
+		}
+		return payload, true
+	}
+	return nil, false
 }
 
 func (b *Backend) GetObject(ctx context.Context, bucket, key string) (io.ReadCloser, storage.ObjectInfo, error) {
 	return b.GetObjectVersion(ctx, bucket, key, "")
 }
 
-func (b *Backend) GetObjectVersion(_ context.Context, bucket, key, versionID string) (io.ReadCloser, storage.ObjectInfo, error) {
-	shards, meta, err := b.readShards(bucket, key, versionID)
+func (b *Backend) GetObjectVersion(ctx context.Context, bucket, key, versionID string) (io.ReadCloser, storage.ObjectInfo, error) {
+	meta, set, err := b.readMeta(ctx, bucket, key, versionID)
+	if err != nil {
+		return nil, storage.ObjectInfo{}, err
+	}
+	if set == nil {
+		set = b.setForMeta(meta, bucket, key, versionID)
+	}
+	shards, _, err := b.readShards(ctx, set, bucket, key, versionID, meta)
 	if err != nil {
 		return nil, storage.ObjectInfo{}, err
 	}
@@ -312,53 +490,55 @@ func (b *Backend) GetObjectVersion(_ context.Context, bucket, key, versionID str
 	if err != nil {
 		return nil, storage.ObjectInfo{}, err
 	}
-	etag := `"` + hex.EncodeToString(md5Sum(data)) + `"`
+	etag := meta.ETag
+	if etag == "" {
+		etag = `"` + hex.EncodeToString(md5Sum(data)) + `"`
+	}
 	info := storage.ObjectInfo{
 		Bucket:       bucket,
 		Key:          key,
 		Size:         int64(len(data)),
 		ETag:         etag,
 		ContentType:  meta.ContentType,
-		LastModified: b.metaModTime(bucket, key, versionID),
+		LastModified: time.Now().UTC(),
 	}
 	return io.NopCloser(strings.NewReader(string(data))), info, nil
-}
-
-func fileModTime(path string) time.Time {
-	st, err := os.Stat(path)
-	if err != nil {
-		return time.Now().UTC()
-	}
-	return st.ModTime().UTC()
 }
 
 func (b *Backend) StatObject(ctx context.Context, bucket, key string) (storage.ObjectInfo, error) {
 	return b.StatObjectVersion(ctx, bucket, key, "")
 }
 
-func (b *Backend) StatObjectVersion(_ context.Context, bucket, key, versionID string) (storage.ObjectInfo, error) {
-	meta, err := b.readMeta(bucket, key, versionID)
+func (b *Backend) StatObjectVersion(ctx context.Context, bucket, key, versionID string) (storage.ObjectInfo, error) {
+	meta, _, err := b.readMeta(ctx, bucket, key, versionID)
 	if err != nil {
 		return storage.ObjectInfo{}, err
 	}
-	etagBytes, _ := b.peekETag(bucket, key, versionID, meta.OrigLen)
-	etag := `"` + hex.EncodeToString(etagBytes) + `"`
+	etag := meta.ETag
+	if etag == "" {
+		etagBytes, err := b.peekETag(ctx, bucket, key, versionID, meta)
+		if err != nil {
+			return storage.ObjectInfo{}, err
+		}
+		etag = `"` + hex.EncodeToString(etagBytes) + `"`
+	}
 	return storage.ObjectInfo{
 		Bucket:       bucket,
 		Key:          key,
 		Size:         int64(meta.OrigLen),
 		ETag:         etag,
 		ContentType:  meta.ContentType,
-		LastModified: b.metaModTime(bucket, key, versionID),
+		LastModified: time.Now().UTC(),
 	}, nil
 }
 
-func (b *Backend) peekETag(bucket, key, versionID string, origLen int) ([]byte, error) {
-	shards, _, err := b.readShards(bucket, key, versionID)
+func (b *Backend) peekETag(ctx context.Context, bucket, key, versionID string, meta objectMeta) ([]byte, error) {
+	set := b.setForMeta(meta, bucket, key, versionID)
+	shards, _, err := b.readShards(ctx, set, bucket, key, versionID, meta)
 	if err != nil {
 		return nil, err
 	}
-	data, err := b.codec.Decode(shards, origLen)
+	data, err := b.codec.Decode(shards, meta.OrigLen)
 	if err != nil {
 		return nil, err
 	}
@@ -369,24 +549,39 @@ func (b *Backend) DeleteObject(ctx context.Context, bucket, key string) error {
 	return b.DeleteObjectVersion(ctx, bucket, key, "")
 }
 
-func (b *Backend) DeleteObjectVersion(_ context.Context, bucket, key, versionID string) error {
+func (b *Backend) DeleteObjectVersion(ctx context.Context, bucket, key, versionID string) error {
 	if b.readOnly {
 		return fmt.Errorf("read-only")
 	}
-	total := b.layout.total()
-	for i := 0; i < total; i++ {
-		_ = os.Remove(b.shardPath(i, bucket, key, versionID, i))
+	unlock := b.lockObject(bucket, key, versionID)
+	defer unlock()
+	meta, set, err := b.readMeta(ctx, bucket, key, versionID)
+	if err != nil && err != storage.ErrNotFound {
+		return err
 	}
-	b.removeAllMeta(bucket, key, versionID)
-	b.refreshHealth(context.Background())
+	if set == nil {
+		set = b.pool.Place(bucket, key, versionID)
+	}
+	if set != nil {
+		for i, d := range set.Drives {
+			_ = b.transport.Delete(ctx, d, shardRel(bucket, key, versionID, i))
+			if meta.Generation > 0 {
+				_ = b.transport.Delete(ctx, d, shardGenRel(bucket, key, versionID, i, meta.Generation))
+			}
+			_ = b.transport.Delete(ctx, d, metaRel(bucket, key, versionID))
+		}
+	}
+	if b.staging != nil {
+		_ = b.staging.DeleteObject(ctx, bucket, key)
+	}
+	b.refreshHealth(ctx)
 	return nil
 }
 
-func (b *Backend) DeleteAllObjectVersions(_ context.Context, bucket, key string) error {
+func (b *Backend) DeleteAllObjectVersions(ctx context.Context, bucket, key string) error {
 	return b.DeleteObject(context.Background(), bucket, key)
 }
 
-// Multipart and bucket ops delegate to staging FS backend.
 func (b *Backend) CreateMultipartUpload(ctx context.Context, bucket, key, uploadID string) error {
 	return b.staging.CreateMultipartUpload(ctx, bucket, key, uploadID)
 }
@@ -410,7 +605,6 @@ func (b *Backend) CompleteMultipartUpload(ctx context.Context, bucket, key, uplo
 	if err != nil {
 		return "", err
 	}
-	_ = b.staging.DeleteObject(ctx, bucket, key)
 	return etag2, nil
 }
 func (b *Backend) OpenPart(ctx context.Context, bucket, key, uploadID string, partNumber int) (io.ReadCloser, error) {
@@ -433,7 +627,37 @@ func (b *Backend) DeleteBucket(bucket string) error { return b.staging.DeleteBuc
 func (b *Backend) BucketExists(bucket string) bool  { return b.staging.BucketExists(bucket) }
 func (b *Backend) ListBuckets() ([]string, error)   { return b.staging.ListBuckets() }
 func (b *Backend) ListObjectKeys(bucket, prefix string) ([]storage.ObjectInfo, error) {
-	return b.staging.ListObjectKeys(bucket, prefix)
+	ctx := context.Background()
+	seen := map[string]struct{}{}
+	var out []storage.ObjectInfo
+	b.mu.RLock()
+	pool := b.pool
+	b.mu.RUnlock()
+	for _, d := range pool.AllDrives() {
+		rels, err := b.transport.ListMeta(ctx, d)
+		if err != nil {
+			continue
+		}
+		for _, rel := range rels {
+			bkt, key, versionID := parseObjectRel(rel)
+			if bkt != bucket || versionID != "" {
+				continue
+			}
+			if prefix != "" && !strings.HasPrefix(key, prefix) {
+				continue
+			}
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			info, err := b.StatObject(ctx, bucket, key)
+			if err != nil {
+				continue
+			}
+			out = append(out, info)
+		}
+	}
+	return out, nil
 }
 
 func (b *Backend) Health(ctx context.Context) storage.BackendHealth {
@@ -442,145 +666,296 @@ func (b *Backend) Health(ctx context.Context) storage.BackendHealth {
 	return b.health
 }
 
-func (b *Backend) refreshHealth(_ context.Context) {
-	degraded := 0
-	seen := map[string]struct{}{}
-	for _, root := range b.paths {
-		_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() || d.Name() != "meta.json" {
-				return nil
-			}
-			rel, err := filepath.Rel(root, filepath.Dir(path))
-			if err != nil || rel == "." {
-				return nil
-			}
-			if _, ok := seen[rel]; ok {
-				return nil
-			}
-			seen[rel] = struct{}{}
-			missing := 0
-			for i := 0; i < b.layout.total(); i++ {
-				sp := filepath.Join(b.paths[i], rel, fmt.Sprintf("shard-%d.bin", i))
-				if _, err := os.Stat(sp); err != nil {
-					missing++
-				}
-			}
-			if missing > 0 && missing <= b.layout.ParityShards {
-				degraded++
-			}
-			return nil
-		})
+// SetDriveOffline marks a drive or node unreachable (tests and chaos injection).
+func (b *Backend) SetDriveOffline(id string, offline bool) {
+	b.transport.setOffline(id, offline)
+}
+
+// SetPeers updates nodeID -> base URL after peers restart on a new address.
+func (b *Backend) SetPeers(peers map[string]string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.peers == nil {
+		b.peers = map[string]string{}
 	}
-	h := storage.BackendHealth{Degraded: degraded > 0, DegradedSets: degraded}
+	for id, url := range peers {
+		b.peers[id] = url
+	}
+	if b.pool != nil {
+		attachEndpoints(b.pool, b.peers)
+	}
+}
+
+// Pool returns a copy of the current topology.
+func (b *Backend) Pool() Pool {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	if b.pool == nil {
+		return Pool{}
+	}
+	return *b.pool
+}
+
+func (b *Backend) refreshHealth(ctx context.Context) {
+	st := b.collectStatus(ctx)
+	h := storage.BackendHealth{Degraded: st.Degraded, DegradedSets: st.DegradedObjects}
 	b.mu.Lock()
 	b.health = h
 	b.mu.Unlock()
-	observability.SetErasureDegradedSets(degraded)
+	observability.SetErasureDegradedSets(st.DegradedObjects)
+	observability.SetErasurePoolHealthFields(st.Healthy, st.DegradedObjects, st.DrivesOnline, st.DrivesOffline, st.NodesOnline, st.NodesOffline, st.Sets, st.HealInProgress, st.RebalanceProgress)
 }
 
-// HealOnce rebuilds missing shards (and missing meta replicas) for known objects.
+func (b *Backend) collectStatus(ctx context.Context) PoolStatus {
+	b.mu.RLock()
+	pool := b.pool
+	layout := b.layout
+	codec := b.codecKind
+	b.mu.RUnlock()
+
+	st := PoolStatus{
+		Layout:            layout.String(),
+		Codec:             codec,
+		WriteQuorum:       layout.WriteQuorum(),
+		ReadQuorum:        layout.ReadQuorum(),
+		HealInProgress:    b.healRunning.Load(),
+		RebalanceRunning:  b.rebalanceRunning.Load(),
+		RebalanceProgress: float64(b.rebalancePct.Load()) / 100.0,
+		UpdatedAt:         time.Now().UTC(),
+	}
+	if pool != nil {
+		st.PoolID = pool.ID
+		st.Sets = len(pool.Sets)
+	}
+
+	nodeMap := map[string]*NodeStatus{}
+	for _, d := range pool.AllDrives() {
+		ds := DriveStatus{ID: d.ID, NodeID: d.NodeID, Path: d.Path, Endpoint: d.Endpoint}
+		if err := b.transport.Ping(ctx, d); err != nil {
+			ds.Online = false
+			ds.Error = err.Error()
+			st.DrivesOffline++
+		} else {
+			ds.Online = true
+			st.DrivesOnline++
+		}
+		st.Drives = append(st.Drives, ds)
+		ns, ok := nodeMap[d.NodeID]
+		if !ok {
+			ns = &NodeStatus{ID: d.NodeID}
+			nodeMap[d.NodeID] = ns
+		}
+		ns.DrivesTotal++
+		if ds.Online {
+			ns.DrivesOnline++
+		}
+	}
+	for _, ns := range nodeMap {
+		ns.Online = ns.DrivesOnline > 0
+		if ns.Online {
+			st.NodesOnline++
+		} else {
+			st.NodesOffline++
+		}
+		st.Nodes = append(st.Nodes, *ns)
+	}
+
+	degraded := b.countDegraded(ctx)
+	st.DegradedObjects = degraded
+	st.Degraded = degraded > 0 || st.DrivesOffline > 0
+	st.Healthy = !st.Degraded && st.DrivesOnline >= layout.WriteQuorum()
+	b.degradedCount.Store(int64(degraded))
+	return st
+}
+
+func (b *Backend) countDegraded(ctx context.Context) int {
+	seen := map[string]struct{}{}
+	degraded := 0
+	for _, d := range b.pool.AllDrives() {
+		rels, err := b.transport.ListMeta(ctx, d)
+		if err != nil {
+			continue
+		}
+		for _, rel := range rels {
+			if _, ok := seen[rel]; ok {
+				continue
+			}
+			seen[rel] = struct{}{}
+			bucket, key, versionID := parseObjectRel(rel)
+			meta, set, err := b.readMeta(ctx, bucket, key, versionID)
+			if err != nil || set == nil {
+				continue
+			}
+			_, valid, err := b.readShards(ctx, set, bucket, key, versionID, meta)
+			if err != nil {
+				continue
+			}
+			if valid < b.layout.Total() {
+				degraded++
+			}
+		}
+	}
+	return degraded
+}
+
+func parseObjectRel(rel string) (bucket, key, versionID string) {
+	rel = strings.Trim(filepath.ToSlash(rel), "/")
+	parts := strings.Split(rel, "/")
+	if len(parts) == 0 {
+		return "", "", ""
+	}
+	bucket = parts[0]
+	rest := parts[1:]
+	if n := len(rest); n >= 2 && rest[n-2] == "versions" {
+		versionID = rest[n-1]
+		rest = rest[:n-2]
+	}
+	key = strings.Join(rest, "/")
+	if key == "_empty" {
+		key = ""
+	}
+	return bucket, key, versionID
+}
+
+// Status returns pool health for the admin API and CLI.
+func (b *Backend) Status(ctx context.Context) PoolStatus {
+	return b.collectStatus(ctx)
+}
+
+// HealOnce rebuilds missing or corrupt shards (and missing meta replicas).
 func (b *Backend) HealOnce(ctx context.Context) (int64, error) {
 	if b.readOnly {
 		return 0, nil
 	}
+	b.healRunning.Store(true)
+	defer b.healRunning.Store(false)
+
 	var healedBytes int64
 	seen := map[string]struct{}{}
-	for _, root := range b.paths {
-		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() || d.Name() != "meta.json" {
-				return nil
-			}
+	for _, d := range b.pool.AllDrives() {
+		rels, err := b.transport.ListMeta(ctx, d)
+		if err != nil {
+			continue
+		}
+		for _, rel := range rels {
 			select {
 			case <-ctx.Done():
-				return ctx.Err()
+				b.refreshHealth(ctx)
+				observability.AddErasureHealBytes(healedBytes)
+				return healedBytes, ctx.Err()
 			default:
 			}
-			rel, err := filepath.Rel(root, filepath.Dir(path))
-			if err != nil || rel == "." {
-				return nil
-			}
 			if _, ok := seen[rel]; ok {
-				return nil
+				continue
 			}
 			seen[rel] = struct{}{}
-
-			metaBytes, err := os.ReadFile(path)
+			bucket, key, versionID := parseObjectRel(rel)
+			meta, set, err := b.readMeta(ctx, bucket, key, versionID)
+			if err != nil || set == nil {
+				continue
+			}
+			n, err := b.healObject(ctx, set, bucket, key, versionID, meta)
 			if err != nil {
-				return nil
+				continue
 			}
-			var meta objectMeta
-			if json.Unmarshal(metaBytes, &meta) != nil {
-				return nil
-			}
-			// Replicate meta to any path that lost it.
-			for i := range b.paths {
-				mp := filepath.Join(b.paths[i], rel, "meta.json")
-				if _, err := os.Stat(mp); err == nil {
-					continue
-				}
-				if err := os.MkdirAll(filepath.Dir(mp), 0o755); err != nil {
-					continue
-				}
-				tmp, err := tempSibling(mp)
-				if err != nil {
-					continue
-				}
-				if err := os.WriteFile(tmp, metaBytes, 0o644); err != nil {
-					os.Remove(tmp)
-					continue
-				}
-				if err := os.Rename(tmp, mp); err != nil {
-					os.Remove(tmp)
-					continue
-				}
-				healedBytes += int64(len(metaBytes))
-			}
-
-			total := b.layout.total()
-			shards := make([][]byte, total)
-			missing := false
-			for i := 0; i < total; i++ {
-				sp := filepath.Join(b.paths[i], rel, fmt.Sprintf("shard-%d.bin", i))
-				data, err := os.ReadFile(sp)
-				if err != nil {
-					shards[i] = nil
-					missing = true
-					continue
-				}
-				shards[i] = data
-			}
-			if !missing {
-				return nil
-			}
-			data, err := b.codec.Decode(shards, meta.OrigLen)
-			if err != nil {
-				return nil
-			}
-			newShards, err := b.codec.Encode(data)
-			if err != nil {
-				return nil
-			}
-			for i, shard := range newShards {
-				sp := filepath.Join(b.paths[i], rel, fmt.Sprintf("shard-%d.bin", i))
-				if _, err := os.Stat(sp); err == nil {
-					continue
-				}
-				if err := writeShard(sp, shard); err != nil {
-					return nil
-				}
-				healedBytes += int64(len(shard))
-			}
-			return nil
-		})
-		if err != nil {
-			b.refreshHealth(ctx)
-			observability.AddErasureHealBytes(healedBytes)
-			return healedBytes, err
+			healedBytes += n
 		}
 	}
 	b.refreshHealth(ctx)
 	observability.AddErasureHealBytes(healedBytes)
+	observability.AddErasureHealObjects(int64(len(seen)))
 	return healedBytes, nil
+}
+
+func (b *Backend) healObject(ctx context.Context, set *Set, bucket, key, versionID string, meta objectMeta) (int64, error) {
+	unlock := b.lockObject(bucket, key, versionID)
+	defer unlock()
+
+	metaBytes, _ := json.Marshal(meta)
+	var healed int64
+	for _, d := range set.Drives {
+		if _, err := b.transport.Get(ctx, d, metaRel(bucket, key, versionID)); err == nil {
+			continue
+		}
+		if err := b.transport.Put(ctx, d, metaRel(bucket, key, versionID), metaBytes); err == nil {
+			healed += int64(len(metaBytes))
+		}
+	}
+
+	shards, valid, err := b.readShards(ctx, set, bucket, key, versionID, meta)
+	if err != nil {
+		return healed, err
+	}
+	if valid == b.layout.Total() {
+		return healed, nil
+	}
+	data, err := b.codec.Decode(shards, meta.OrigLen)
+	if err != nil {
+		return healed, err
+	}
+	newShards, err := b.codec.Encode(data)
+	if err != nil {
+		return healed, err
+	}
+	gen := meta.Generation
+	if gen == 0 {
+		gen = 1
+	}
+	for i, shard := range newShards {
+		if shards[i] != nil {
+			continue
+		}
+		wrapped := WrapShard(gen, shard)
+		if err := b.transport.Put(ctx, set.Drives[i], shardRel(bucket, key, versionID, i), wrapped); err != nil {
+			continue
+		}
+		healed += int64(len(wrapped))
+	}
+	return healed, nil
+}
+
+// Expand adds a new erasure set without downtime. drives must match layout.Total().
+func (b *Backend) Expand(ctx context.Context, setID string, driveSpecs []string) error {
+	if b.readOnly {
+		return fmt.Errorf("read-only")
+	}
+	need := b.layout.Total()
+	if len(driveSpecs) != need {
+		return fmt.Errorf("erasure: expand needs %d drives, got %d", need, len(driveSpecs))
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if setID == "" {
+		setID = fmt.Sprintf("set-%d", len(b.pool.Sets))
+	}
+	if b.pool.SetByID(setID) != nil {
+		return fmt.Errorf("erasure: set %s already exists", setID)
+	}
+	set := Set{ID: setID}
+	for i, spec := range driveSpecs {
+		node, p := ParseDriveSpec(spec, b.nodeID)
+		d := Drive{
+			ID:     fmt.Sprintf("%s-d%d", setID, i),
+			NodeID: node,
+			Path:   p,
+			Index:  i,
+		}
+		if b.peers != nil {
+			d.Endpoint = b.peers[node]
+		}
+		if b.transport.isLocal(d) {
+			if err := os.MkdirAll(d.Path, 0o755); err != nil {
+				return err
+			}
+		}
+		set.Drives = append(set.Drives, d)
+	}
+	b.pool.Sets = append(b.pool.Sets, set)
+	if err := savePoolFile(b.poolFile, b.pool); err != nil {
+		return err
+	}
+	observability.IncErasurePoolExpands()
+	return nil
 }
 
 var _ storage.ObjectBackend = (*Backend)(nil)

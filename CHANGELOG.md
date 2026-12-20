@@ -21,6 +21,9 @@ All notable changes to DataSafeS3 are documented in this file.
 - **Browser PostObject.** `POST` `multipart/form-data` to a bucket validates the SigV4 policy (`expiration`, `eq`, `starts-with`, `content-length-range`, `bucket`, `key`) and honours `success_action_status` and `success_action_redirect`.
 - **Scheduled bucket inventory.** S3 Inventory configuration APIs and a leader-side Daily/Weekly scheduler write `manifest.json`, CSV, and Apache Parquet to the destination bucket.
 - **S3 Select.** `POST /{bucket}/{key}?select&select-type=2` returns event-stream `Records`, `Stats`, `Progress`, and `End` for SQL over CSV, JSON DOCUMENT/LINES, and Parquet, including gzip input.
+- **Production multi-node erasure coding.** Configurable Reed-Solomon schemes `2+1`, `4+2`, `6+2`, and `8+4` per pool; placement rings; peer shard transport with token or mTLS; write/read quorum; degraded-mode reads and writes; background and triggered heal; per-shard SHA-256 bit-rot detection; online pool expansion and rebalance (`storage-cli erasure status|heal|rebalance|expand`).
+- Prometheus pool metrics, Grafana cluster dashboard panels, console Cluster erasure status (English and Russian), Helm `values-erasure.yaml`, and Compose `docker-compose.erasure-multinode.yml`.
+- Chaos tests for drive and node loss up to the parity limit, concurrent I/O during failure, recovery heal, expansion, and rebalance.
 
 ## [1.7.2] - 2026-10-31
 

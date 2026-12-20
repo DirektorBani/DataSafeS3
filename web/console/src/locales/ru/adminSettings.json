@@ -48,7 +48,7 @@
   "cluster": {
     "title": "Кластер (MVP)",
     "distributed": "Распределённый режим",
-    "erasure": "Erasure coding (планируется)",
+    "erasure": "Избыточное кодирование",
     "diskPaths": "Пути к дискам (по одному на строку)"
   },
   "logging": {

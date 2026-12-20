@@ -604,6 +604,27 @@ export type ClusterNode = {
   status?: string;
 };
 
+export type ErasurePoolStatus = {
+  pool_id: string;
+  layout: string;
+  codec: string;
+  write_quorum: number;
+  read_quorum: number;
+  sets: number;
+  healthy: boolean;
+  degraded: boolean;
+  degraded_objects: number;
+  drives_online: number;
+  drives_offline: number;
+  nodes_online: number;
+  nodes_offline: number;
+  heal_in_progress: boolean;
+  rebalance_progress: number;
+  rebalance_running: boolean;
+  drives: { id: string; node_id: string; path: string; online: boolean; error?: string }[];
+  nodes: { id: string; online: boolean; drives_online: number; drives_total: number }[];
+};
+
 export type ClusterConfig = {
   distributed_mode?: boolean;
   nodes?: ClusterNode[];
@@ -2336,12 +2357,17 @@ export const api = {
       erasure_coding_planned: boolean;
       object_backend?: string;
       erasure_degraded?: boolean;
+      erasure?: ErasurePoolStatus;
       ha_enabled?: boolean;
       is_leader?: boolean;
       node_id?: string;
       disk_paths: string[];
       nodes: ClusterNode[];
     }>("/cluster/status"),
+  erasureStatus: () =>
+    fetchJSON<{ enabled: boolean; pool?: ErasurePoolStatus }>("/erasure/status"),
+  erasureHeal: () => fetchJSON<{ healed_bytes: number }>("/erasure/heal", { method: "POST" }),
+  erasureRebalance: () => fetchJSON<{ moved: number }>("/erasure/rebalance", { method: "POST" }),
   listTrustedClusters: () => fetchJSON<{ clusters: TrustedCluster[] }>("/clusters"),
   getTrustedCluster: (id: string) =>
     fetchJSON<{ cluster: TrustedCluster; certificates: ClusterCertificate[] }>(

@@ -237,15 +237,15 @@ Usage:
 }
 
 func adminBase() string {
-	return strings.TrimRight(envOr("DATASAFE_ENDPOINT", "S3FORK_ENDPOINT", "http://127.0.0.1:9000"), "/")
+	return strings.TrimRight(envOr("DATASAFE_ADMIN_ENDPOINT", "DATASAFE_ENDPOINT", "S3FORK_ENDPOINT", "http://127.0.0.1:9000"), "/")
 }
 
 func adminToken() (string, error) {
 	if tok := strings.TrimSpace(os.Getenv("DATASAFE_ADMIN_TOKEN")); tok != "" {
 		return tok, nil
 	}
-	user := envOr("DATASAFE_ADMIN_USER", "", "admin")
-	pass := envOr("DATASAFE_ADMIN_PASSWORD", "", "admin")
+	user := envOr("DATASAFE_ADMIN_USER", "STORAGE_ADMIN_USER", "admin")
+	pass := envOr("DATASAFE_ADMIN_PASSWORD", "STORAGE_ADMIN_PASSWORD", "admin")
 	payload, _ := json.Marshal(map[string]string{"username": user, "password": pass})
 	resp, err := http.Post(adminBase()+"/api/v1/admin/login", "application/json", bytes.NewReader(payload))
 	if err != nil {

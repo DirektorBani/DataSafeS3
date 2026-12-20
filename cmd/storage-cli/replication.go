@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 )
 
@@ -145,31 +144,4 @@ func postAdminJSON(path string, payload map[string]any) error {
 	}
 	fmt.Println(string(body))
 	return nil
-}
-
-func adminToken() (string, error) {
-	if tok := strings.TrimSpace(os.Getenv("DATASAFE_ADMIN_TOKEN")); tok != "" {
-		return tok, nil
-	}
-	user := envOr("DATASAFE_ADMIN_USER", "", "admin")
-	pass := envOr("DATASAFE_ADMIN_PASSWORD", "", "admin")
-	endpoint := strings.TrimRight(envOr("DATASAFE_ADMIN_ENDPOINT", "DATASAFE_ENDPOINT", "http://127.0.0.1:9000"), "/")
-	raw, _ := json.Marshal(map[string]string{"username": user, "password": pass})
-	resp, err := http.Post(endpoint+"/api/v1/admin/login", "application/json", bytes.NewReader(raw))
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("admin login failed: %s", strings.TrimSpace(string(body)))
-	}
-	var out map[string]string
-	if err := json.Unmarshal(body, &out); err != nil {
-		return "", err
-	}
-	if out["token"] == "" {
-		return "", fmt.Errorf("admin login returned no token")
-	}
-	return out["token"], nil
 }

@@ -108,7 +108,7 @@ export function ClusterPage() {
             </CardHeader>
             <CardContent className="text-sm space-y-2">
               <p>{t("distributedMode")} {status.data.distributed_mode ? t("distributed.enabled") : t("distributed.single")}</p>
-              <p>{t("erasureCoding")} {status.data.erasure_coding_planned ? t("erasure.planned") : t("erasure.notConfigured")}</p>
+              <p>{t("erasureCoding")} {status.data.erasure ? t("erasure.active") : status.data.erasure_coding_planned ? t("erasure.planned") : t("erasure.notConfigured")}</p>
               {status.data.object_backend && (
                 <p>{t("objectBackend")}: {status.data.object_backend}{status.data.erasure_degraded ? ` (${t("erasure.degraded")})` : ""}</p>
               )}
@@ -120,6 +120,41 @@ export function ClusterPage() {
               )}
             </CardContent>
           </Card>
+          {status.data.erasure && (
+            <Card className="mb-6">
+              <CardHeader>
+                <CardTitle className="text-base">{t("erasure.poolTitle")}</CardTitle>
+                <CardDescription>{t("erasure.poolDescription")}</CardDescription>
+              </CardHeader>
+              <CardContent className="text-sm space-y-3">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <p>{t("erasure.layout")}: {status.data.erasure.layout} ({status.data.erasure.codec})</p>
+                  <p>{t("erasure.sets")}: {status.data.erasure.sets}</p>
+                  <p>{t("erasure.writeQuorum")}: {status.data.erasure.write_quorum}</p>
+                  <p>{t("erasure.readQuorum")}: {status.data.erasure.read_quorum}</p>
+                  <p>{t("erasure.drives")}: {status.data.erasure.drives_online} / {status.data.erasure.drives_online + status.data.erasure.drives_offline}</p>
+                  <p>{t("erasure.nodes")}: {status.data.erasure.nodes_online} / {status.data.erasure.nodes_online + status.data.erasure.nodes_offline}</p>
+                  <p>{t("erasure.degradedObjects")}: {status.data.erasure.degraded_objects}</p>
+                  <p>{t("erasure.heal")}: {status.data.erasure.heal_in_progress ? t("erasure.running") : t("erasure.idle")}</p>
+                  <p>{t("erasure.rebalance")}: {status.data.erasure.rebalance_running ? `${status.data.erasure.rebalance_progress.toFixed(0)}%` : t("erasure.idle")}</p>
+                  <div className="flex items-center gap-2">
+                    <span>{t("erasure.health")}:</span>
+                    <Badge variant={status.data.erasure.healthy ? "default" : "secondary"}>
+                      {status.data.erasure.healthy ? t("erasure.healthy") : t("erasure.degraded")}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {status.data.erasure.drives.map((d) => (
+                    <div key={d.id} className="flex items-center justify-between rounded border p-2 text-xs">
+                      <span>{d.id} · {d.node_id} · {d.path}</span>
+                      <Badge variant={d.online ? "default" : "secondary"}>{d.online ? t("erasure.online") : t("erasure.offline")}</Badge>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
           <Card className="mb-6">
             <CardHeader><CardTitle className="text-base">{t("nodes.title")}</CardTitle></CardHeader>
             <CardContent className="space-y-2">

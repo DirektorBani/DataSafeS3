@@ -26,9 +26,9 @@ Patch **v1.0.3**: opt-in field encryption, паттерн Vault Agent → env, �
 | Federation | **Частично (MVP)** | GetObject + ListObjectsV2 proxy |
 | Teams admin API + консоль | **Поставлено** | Admin → Teams, назначение пользователей, OpenAPI full spec |
 | Bearer token для metrics | **Поставлено** | `STORAGE_METRICS_TOKEN` защищает `/metrics`, если задан |
-| HA v2 lab foundation | **Поставлено (lab)** | Erasure, leader lock, site replication; не production multi-AZ |
+| HA v2 foundation | **Поставлено** | Leader lock, site replication |
 | HA (failover Postgres, read-only standby) | **Частично** | Ручной promote; Helm `values-ha.yaml` |
-| Erasure coding | **Lab foundation** | `STORAGE_OBJECT_BACKEND=erasure`; production multi-AZ — future hardening |
+| Erasure coding | **Поставлено** | Multi-node пулы Рида–Соломона, кворум, heal, расширение — [erasure.md](../../operations-guide/ru/erasure.md) |
 | Supply chain (SBOM) | **Поставлено** | Оба образа на тегах релиза (v1.0.1+) |
 | OpenAPI 3.1 + Swagger UI | **Поставлено** | Community Integration API |
 | File collaboration (фазы 1–3) | **Поставлено** | Home bucket, grants, share links, desktop sync |

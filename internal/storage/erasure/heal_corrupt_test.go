@@ -29,34 +29,30 @@ func TestHealCorruptShard(t *testing.T) {
 	}
 	sums := integrity.HashBytes(payload)
 
-	shard := filepath.Join(paths[0], "buck", "obj", "shard-0.bin")
-	raw, err := os.ReadFile(shard)
+	matches, err := filepath.Glob(filepath.Join(paths[0], "buck", "obj", "shard-0*.bin"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw[0] ^= 0xff
-	if err := os.WriteFile(shard, raw, 0o644); err != nil {
-		t.Fatal(err)
+	if len(matches) == 0 {
+		t.Fatal("expected a shard-0 file")
 	}
-
-	rc, _, err := b.GetObject(nil, "buck", "obj")
+	raw, err := os.ReadFile(matches[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ := io.ReadAll(rc)
-	_ = rc.Close()
-	if integrity.Match(integrity.HashBytes(got), sums.SHA256, sums.CRC64NVME, etag) {
-		t.Fatal("corrupt shard should change reconstructed bytes")
+	raw[len(raw)-1] ^= 0xff
+	if err := os.WriteFile(matches[0], raw, 0o644); err != nil {
+		t.Fatal(err)
 	}
 
 	if err := b.HealCorruptObject("buck", "obj", "", sums.SHA256, sums.CRC64NVME, etag); err != nil {
 		t.Fatal(err)
 	}
-	rc, _, err = b.GetObject(nil, "buck", "obj")
+	rc, _, err := b.GetObject(nil, "buck", "obj")
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ = io.ReadAll(rc)
+	got, _ := io.ReadAll(rc)
 	_ = rc.Close()
 	if !bytes.Equal(got, payload) {
 		t.Fatalf("healed %q", got)

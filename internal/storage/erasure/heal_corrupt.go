@@ -1,6 +1,7 @@
 package erasure
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 
@@ -14,10 +15,19 @@ func (b *Backend) HealCorruptObject(bucket, key, versionID, sha256hex, crc64nvme
 	if b.readOnly {
 		return fmt.Errorf("read-only")
 	}
-	shards, meta, err := b.readShards(bucket, key, versionID)
+	ctx := context.Background()
+	meta, set, err := b.readMeta(ctx, bucket, key, versionID)
 	if err != nil {
 		return err
 	}
+	if set == nil {
+		set = b.setForMeta(meta, bucket, key, versionID)
+	}
+	if set == nil {
+		return fmt.Errorf("erasure: empty pool")
+	}
+
+	shards := b.readShardsAllowCorrupt(ctx, set, bucket, key, versionID, meta)
 	try := func(candidate [][]byte) ([]byte, bool) {
 		data, err := b.codec.Decode(candidate, meta.OrigLen)
 		if err != nil {
@@ -30,44 +40,56 @@ func (b *Backend) HealCorruptObject(bucket, key, versionID, sha256hex, crc64nvme
 		return nil, false
 	}
 	if data, ok := try(shards); ok {
-		return b.rewriteShards(bucket, key, versionID, data)
+		_, err := b.PutObjectVersion(ctx, bucket, key, versionID, bytes.NewReader(data), int64(len(data)), meta.ContentType)
+		return err
 	}
-	total := b.layout.total()
-	for drop := 0; drop < total; drop++ {
-		candidate := make([][]byte, total)
-		copy(candidate, shards)
-		candidate[drop] = nil
-		if data, ok := try(candidate); ok {
-			return b.rewriteShards(bucket, key, versionID, data)
-		}
+	total := b.layout.Total()
+	maxDrop := b.layout.ParityShards
+	if maxDrop < 1 {
+		maxDrop = 1
 	}
-	if b.layout.ParityShards >= 2 {
-		for i := 0; i < total; i++ {
-			for j := i + 1; j < total; j++ {
-				candidate := make([][]byte, total)
-				copy(candidate, shards)
-				candidate[i] = nil
-				candidate[j] = nil
-				if data, ok := try(candidate); ok {
-					return b.rewriteShards(bucket, key, versionID, data)
-				}
+	var found []byte
+	var walk func(start, left int, candidate [][]byte) bool
+	walk = func(start, left int, candidate [][]byte) bool {
+		if left == 0 {
+			data, ok := try(candidate)
+			if ok {
+				found = data
+				return true
 			}
+			return false
+		}
+		for i := start; i <= total-left; i++ {
+			next := make([][]byte, total)
+			copy(next, candidate)
+			next[i] = nil
+			if walk(i+1, left-1, next) {
+				return true
+			}
+		}
+		return false
+	}
+	for drop := 1; drop <= maxDrop; drop++ {
+		if walk(0, drop, shards) {
+			_, err := b.PutObjectVersion(ctx, bucket, key, versionID, bytes.NewReader(found), int64(len(found)), meta.ContentType)
+			return err
 		}
 	}
 	return fmt.Errorf("erasure: could not reconstruct a checksum-matching object")
 }
 
-func (b *Backend) rewriteShards(bucket, key, versionID string, data []byte) error {
-	shards, err := b.codec.Encode(data)
-	if err != nil {
-		return err
-	}
-	for i, shard := range shards {
-		path := b.shardPath(i, bucket, key, versionID, i)
-		if err := writeShard(path, shard); err != nil {
-			return err
+// readShardsAllowCorrupt returns every readable shard, including payloads whose
+// recorded checksum does not match. Callers that need a checksum-matching
+// reconstruction drop shards until Decode succeeds.
+func (b *Backend) readShardsAllowCorrupt(ctx context.Context, set *Set, bucket, key, versionID string, meta objectMeta) [][]byte {
+	total := b.layout.Total()
+	shards := make([][]byte, total)
+	for i := 0; i < total && i < len(set.Drives); i++ {
+		payload, ok := b.readOneShard(ctx, set.Drives[i], bucket, key, versionID, i, meta.Generation)
+		if !ok {
+			continue
 		}
+		shards[i] = payload
 	}
-	b.refreshHealth(context.Background())
-	return nil
+	return shards
 }

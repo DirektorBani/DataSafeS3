@@ -48,7 +48,7 @@
   "cluster": {
     "title": "Cluster (MVP)",
     "distributed": "Distributed mode",
-    "erasure": "Erasure coding (planned)",
+    "erasure": "Erasure coding",
     "diskPaths": "Disk paths (one per line)"
   },
   "logging": {

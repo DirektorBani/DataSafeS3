@@ -1,0 +1,144 @@
+# Production-style multi-node erasure overlay: 6 storage nodes, 4+2 Reed-Solomon.
+# Usage:
+#   docker compose -p datasafe-erasure-mn \
+#     -f deploy/compose/docker-compose.erasure-multinode.yml --profile postgres up -d
+#
+# Shared Postgres holds metadata. Each node stores one shard drive and serves
+# peer shard RPCs on :9002. The pool tolerates any 2 node failures.
+
+x-erasure-env: &erasure-env
+  STORAGE_OBJECT_BACKEND: erasure
+  STORAGE_ERASURE_LAYOUT: ${STORAGE_ERASURE_LAYOUT:-4+2}
+  STORAGE_ERASURE_POOL_ID: ${STORAGE_ERASURE_POOL_ID:-default}
+  STORAGE_ERASURE_HEAL_INTERVAL: ${STORAGE_ERASURE_HEAL_INTERVAL:-1m}
+  STORAGE_ERASURE_PEER_TOKEN: ${STORAGE_ERASURE_PEER_TOKEN:-erasure-peer-token}
+  STORAGE_ERASURE_DATA_PATHS: n1:/data/erasure,n2:/data/erasure,n3:/data/erasure,n4:/data/erasure,n5:/data/erasure,n6:/data/erasure
+  STORAGE_ERASURE_PEERS: n1=http://storage-1:9000,n2=http://storage-2:9000,n3=http://storage-3:9000,n4=http://storage-4:9000,n5=http://storage-5:9000,n6=http://storage-6:9000
+  STORAGE_METADATA_BACKEND: postgres
+  STORAGE_POSTGRES_HOST: postgres
+  STORAGE_POSTGRES_PORT: "5432"
+  STORAGE_POSTGRES_USER: ${STORAGE_POSTGRES_USER:-datasafe}
+  STORAGE_POSTGRES_PASSWORD: ${STORAGE_POSTGRES_PASSWORD:-datasafe}
+  STORAGE_POSTGRES_DB: ${STORAGE_POSTGRES_DB:-datasafe}
+  STORAGE_REGION: us-east-1
+  STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-datasafe}
+  STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-datasafesecret}
+  STORAGE_ADMIN_USER: ${STORAGE_ADMIN_USER:-admin}
+  STORAGE_ADMIN_PASSWORD: ${STORAGE_ADMIN_PASSWORD:-admin}
+  STORAGE_JWT_SECRET: ${STORAGE_JWT_SECRET:-datasafe-jwt-secret}
+  STORAGE_DEV: ${STORAGE_DEV:-true}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: ${STORAGE_POSTGRES_USER:-datasafe}
+      POSTGRES_PASSWORD: ${STORAGE_POSTGRES_PASSWORD:-datasafe}
+      POSTGRES_DB: ${STORAGE_POSTGRES_DB:-datasafe}
+    volumes:
+      - erasure-mn-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U datasafe"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  storage-1:
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    environment:
+      <<: *erasure-env
+      STORAGE_NODE_ID: n1
+      STORAGE_ERASURE_NODE_ID: n1
+      STORAGE_DATA_DIR: /data
+    volumes:
+      - erasure-mn-1:/data
+    ports:
+      - "${ERASURE_NODE1_PORT:-9101}:9000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  storage-2:
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    environment:
+      <<: *erasure-env
+      STORAGE_NODE_ID: n2
+      STORAGE_ERASURE_NODE_ID: n2
+      STORAGE_DATA_DIR: /data
+    volumes:
+      - erasure-mn-2:/data
+    ports:
+      - "${ERASURE_NODE2_PORT:-9102}:9000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  storage-3:
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    environment:
+      <<: *erasure-env
+      STORAGE_NODE_ID: n3
+      STORAGE_ERASURE_NODE_ID: n3
+      STORAGE_DATA_DIR: /data
+    volumes:
+      - erasure-mn-3:/data
+    ports:
+      - "${ERASURE_NODE3_PORT:-9103}:9000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  storage-4:
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    environment:
+      <<: *erasure-env
+      STORAGE_NODE_ID: n4
+      STORAGE_ERASURE_NODE_ID: n4
+      STORAGE_DATA_DIR: /data
+    volumes:
+      - erasure-mn-4:/data
+    ports:
+      - "${ERASURE_NODE4_PORT:-9104}:9000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  storage-5:
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    environment:
+      <<: *erasure-env
+      STORAGE_NODE_ID: n5
+      STORAGE_ERASURE_NODE_ID: n5
+      STORAGE_DATA_DIR: /data
+    volumes:
+      - erasure-mn-5:/data
+    ports:
+      - "${ERASURE_NODE5_PORT:-9105}:9000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  storage-6:
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    environment:
+      <<: *erasure-env
+      STORAGE_NODE_ID: n6
+      STORAGE_ERASURE_NODE_ID: n6
+      STORAGE_DATA_DIR: /data
+    volumes:
+      - erasure-mn-6:/data
+    ports:
+      - "${ERASURE_NODE6_PORT:-9106}:9000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  erasure-mn-pg:
+  erasure-mn-1:
+  erasure-mn-2:
+  erasure-mn-3:
+  erasure-mn-4:
+  erasure-mn-5:
+  erasure-mn-6:
