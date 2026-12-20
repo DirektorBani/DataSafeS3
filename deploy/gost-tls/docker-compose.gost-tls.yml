@@ -1,0 +1,30 @@
+# Overlay: terminate GOST-TLS in nginx and keep storage-server on plain HTTP
+# inside the compose network. Requires a GOST-capable nginx image supplied by
+# the operator (CryptoPro / Lissi / OpenSSL GOST). This overlay does not claim
+# certification of DataSafeS3 or of that image.
+#
+#   docker compose -f deploy/compose/production/docker-compose.yml \
+#     -f deploy/gost-tls/docker-compose.gost-tls.yml up -d
+
+services:
+  storage-server:
+    environment:
+      STORAGE_TRUSTED_PROXIES: "172.16.0.0/12,192.168.0.0/16,10.0.0.0/8"
+
+  gost-tls-proxy:
+    image: ${DATASAFE_GOST_NGINX_IMAGE:-nginx:1.27-alpine}
+    restart: unless-stopped
+    depends_on:
+      storage-server:
+        condition: service_healthy
+    ports:
+      - "${GOST_S3_PORT:-9443}:443"
+      - "${GOST_CONSOLE_PORT:-8443}:8443"
+    volumes:
+      - ./nginx/nginx-gost.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/gost-tls:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/nginx
+      - /var/cache/nginx

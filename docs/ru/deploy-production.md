@@ -13,7 +13,7 @@ docker compose --env-file deploy/compose/production/.env \
 
 Откройте `http://127.0.0.1:8080`, смените пароль администратора и завершите мастер. S3 на хосте: `http://127.0.0.1:9000`.
 
-TLS: положите `fullchain.pem` и `privkey.pem` в `deploy/compose/production/certs` и добавьте `--profile tls`.
+TLS: положите `fullchain.pem` и `privkey.pem` в `deploy/compose/production/certs` и добавьте `--profile tls`. Встроенный TLS на `storage-server` описан в [operations-guide/ru/tls.md](../operations-guide/ru/tls.md). Наборы GOST — профиль [deploy/gost-tls](../../deploy/gost-tls/README.md).
 
 Копии и остальной список выхода в бой: [production-checklist.md](production-checklist.md).
 

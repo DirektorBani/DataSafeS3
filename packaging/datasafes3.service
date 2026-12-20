@@ -11,6 +11,7 @@ Group=datasafes3
 WorkingDirectory=/var/lib/datasafes3
 EnvironmentFile=/etc/datasafes3/datasafes3.env
 ExecStart=/usr/bin/datasafe-storage-server
+ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=5s
 LimitNOFILE=65536

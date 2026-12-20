@@ -43,6 +43,21 @@
     "recommendations": {
       "rotate": "Rotate listed variables and restart the storage server.",
       "strict": "Set STORAGE_STRICT_SECRETS=true to fail fast on insecure defaults."
+    },
+    "tls": {
+      "title": "TLS termination",
+      "enabled": "Native TLS is enabled on the storage server.",
+      "disabled": "Native TLS is off. Terminate TLS at a reverse proxy, or run storage-cli tls init.",
+      "mode": "Mode",
+      "minVersion": "Minimum version",
+      "clientAuth": "Client mTLS",
+      "subject": "Certificate subject",
+      "notAfter": "Expires",
+      "hotReload": "Certificate hot-reload is active (file change or SIGHUP).",
+      "consoleTls": "The console/admin listener also terminates TLS.",
+      "native": "Native Go TLS uses RSA/ECDSA certificates (TLS 1.2/1.3).",
+      "gost": "GOST cipher suites require the external GOST-TLS proxy profile.",
+      "reloadError": "Reload error"
     }
   },
   "system": {

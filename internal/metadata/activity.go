@@ -71,13 +71,15 @@ const (
 )
 
 type ActivityRecord struct {
-	ID           string    `json:"id"`
-	Timestamp    time.Time `json:"timestamp"`
-	User         string    `json:"user"`
-	Action       string    `json:"action"`
-	ResourceType string    `json:"resource_type"`
-	ResourceName string    `json:"resource_name"`
-	IPAddress    string    `json:"ip_address"`
+	ID            string    `json:"id"`
+	Timestamp     time.Time `json:"timestamp"`
+	User          string    `json:"user"`
+	Action        string    `json:"action"`
+	ResourceType  string    `json:"resource_type"`
+	ResourceName  string    `json:"resource_name"`
+	IPAddress     string    `json:"ip_address"`
+	ClientCertCN  string    `json:"client_cert_cn,omitempty"`
+	ClientCertSAN string    `json:"client_cert_san,omitempty"`
 }
 
 type ActivityFilter struct {
@@ -163,7 +165,7 @@ func (s *Store) ListActivity(f ActivityFilter) (ActivityListResult, error) {
 			}
 			if f.Search != "" {
 				q := strings.ToLower(f.Search)
-				hay := strings.ToLower(rec.User + " " + rec.Action + " " + rec.ResourceName + " " + rec.ResourceType)
+				hay := strings.ToLower(rec.User + " " + rec.Action + " " + rec.ResourceName + " " + rec.ResourceType + " " + rec.ClientCertCN + " " + rec.ClientCertSAN)
 				if !strings.Contains(hay, q) {
 					continue
 				}
