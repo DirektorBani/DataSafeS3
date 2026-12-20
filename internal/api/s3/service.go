@@ -57,6 +57,11 @@ type Service struct {
 	// putStripes serializes writers of one key on this process so the file,
 	// etag, and metadata row belong to the same last writer.
 	putStripes [64]sync.Mutex
+	// LifecycleLeader reports whether this process should run the lifecycle
+	// sweep. Nil means this process is the only node.
+	LifecycleLeader func(ctx context.Context) bool
+	// LifecycleDryRun logs planned lifecycle actions without applying them.
+	LifecycleDryRun bool
 }
 
 type vaultSlot struct {
@@ -1318,95 +1323,6 @@ func (s *Service) PruneExpiredOnce(ctx context.Context) {
 	s.pruneExpired(ctx)
 }
 
-func (s *Service) RunLifecycle(ctx context.Context, interval time.Duration) {
-	if interval <= 0 {
-		interval = time.Minute
-	}
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			s.pruneExpired(ctx)
-		}
-	}
-}
-
-func (s *Service) pruneExpired(ctx context.Context) {
-	buckets, err := s.Meta.ListBuckets()
-	if err != nil {
-		return
-	}
-	now := time.Now().UTC()
-	for _, b := range buckets {
-		for _, rule := range b.LifecycleRules {
-			if !rule.Enabled {
-				continue
-			}
-			action := rule.Action
-			if action == "" {
-				action = metadata.LifecycleExpire
-			}
-			switch action {
-			case metadata.LifecycleAbortMultipart:
-				if rule.ExpirationDays <= 0 {
-					continue
-				}
-				cutoff := now.Add(-time.Duration(rule.ExpirationDays) * 24 * time.Hour)
-				mps, err := s.Meta.ListMultipart(b.EffectiveStorageKey())
-				if err != nil {
-					continue
-				}
-				for _, mp := range mps {
-					if mp.Initiated.Before(cutoff) {
-						_ = s.AbortMultipartUpload(ctx, mp.Bucket, mp.Key, mp.UploadID)
-					}
-				}
-			case metadata.LifecycleExpireNoncurrent:
-				if rule.ExpirationDays <= 0 {
-					continue
-				}
-				cutoff := now.Add(-time.Duration(rule.ExpirationDays) * 24 * time.Hour)
-				versions, err := s.Meta.ListObjectVersions(b.Name, rule.Prefix, 0)
-				if err != nil {
-					continue
-				}
-				latestByKey := map[string]string{}
-				for _, v := range versions {
-					latest, err := s.Meta.GetObject(b.Name, v.Key)
-					if err == nil && latest.VersionID == v.VersionID {
-						latestByKey[v.Key] = v.VersionID
-					}
-				}
-				for _, v := range versions {
-					if v.VersionID == "" || v.VersionID == latestByKey[v.Key] {
-						continue
-					}
-					if v.LastModified.Before(cutoff) {
-						_ = s.DeleteObject(ctx, b.Name, v.Key, v.VersionID)
-					}
-				}
-			default:
-				if rule.ExpirationDays <= 0 {
-					continue
-				}
-				objs, err := s.Meta.ListObjects(b.Name, rule.Prefix, 0)
-				if err != nil {
-					continue
-				}
-				cutoff := now.Add(-time.Duration(rule.ExpirationDays) * 24 * time.Hour)
-				for _, obj := range objs {
-					if obj.LastModified.Before(cutoff) {
-						_ = s.DeleteObject(ctx, b.Name, obj.Key, "")
-					}
-				}
-			}
-		}
-	}
-}
-
 // errObjectLockVersioning is PutBucketVersioning on a bucket that has Object Lock.
 // AWS keeps that versioning state at Enabled.
 var errObjectLockVersioning = errors.New("object lock configuration is present, so versioning cannot be suspended")
@@ -1497,7 +1413,14 @@ func (s *Service) GetBucketLifecycle(bucket string) ([]metadata.LifecycleRule, e
 
 func (s *Service) SetBucketLifecycle(bucket string, rules []metadata.LifecycleRule) error {
 	bucket = s.normalizeBucketKey(bucket)
-	return s.Meta.SetBucketLifecycle(bucket, rules)
+	normalized := make([]metadata.LifecycleRule, 0, len(rules))
+	for _, rule := range rules {
+		normalized = append(normalized, metadata.NormalizeLifecycleRule(rule))
+	}
+	if err := metadata.ValidateLifecycleRules(normalized); err != nil {
+		return err
+	}
+	return s.Meta.SetBucketLifecycle(bucket, normalized)
 }
 
 func (s *Service) EnsureTrashBucket(ctx context.Context) error {

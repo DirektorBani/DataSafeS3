@@ -30,7 +30,8 @@
   },
   "actions": {
     "pinTitle": "Pin bucket",
-    "create": "Create storage"
+    "create": "Create storage",
+    "immutableBackup": "Immutable Backup Bucket"
   },
   "title": "Buckets",
   "titleFiles": "Files",
@@ -49,6 +50,22 @@
   "create": {
     "title": "Create bucket",
     "description": "Enter a unique bucket name. Names are case-sensitive."
+  },
+  "backup": {
+    "title": "Immutable Backup Bucket",
+    "description": "Creates a versioned bucket with Object Lock, recommended lifecycle rules, and a policy template for the selected backup tool.",
+    "tool": "Backup tool",
+    "mode": "Retention mode",
+    "days": "Retention days",
+    "compliance": "Compliance",
+    "governance": "Governance",
+    "veeam": "Veeam Backup & Replication v12",
+    "pgbackrest": "pgBackRest",
+    "restic": "restic",
+    "kopia": "Kopia",
+    "clickhouse": "ClickHouse S3 disk",
+    "submit": "Create backup bucket",
+    "created": "Immutable backup bucket created"
   },
   "fields": {
     "bucketName": "Bucket name",

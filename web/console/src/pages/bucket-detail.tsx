@@ -64,6 +64,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { BucketSettingsTabs } from "@/components/settings/BucketSettingsTabs";
 import { EncryptionCard } from "@/components/encryption/encryption-card";
+import { lifecycleRuleSummaryParts } from "@/lib/backup-profiles";
 
 type UploadItem = {
   name: string;
@@ -95,11 +96,6 @@ export function BucketDetailPage() {
     { label: t("bucketDetail:presign.1h"), seconds: 3600 },
     { label: t("bucketDetail:presign.24h"), seconds: 86400 },
     { label: t("bucketDetail:presign.7d"), seconds: 604800 },
-  ] as const;
-  const LIFECYCLE_ACTIONS = [
-    { value: "expire", label: t("bucketDetail:lifecycle.expire") },
-    { value: "abort_multipart", label: t("bucketDetail:lifecycle.abortMultipart") },
-    { value: "expire_noncurrent", label: t("bucketDetail:lifecycle.expireNoncurrent") },
   ] as const;
   const { bucketName } = useParams<{ bucketName: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1211,7 +1207,7 @@ export function BucketDetailPage() {
                 <CardDescription>{t("bucketDetail:lifecycle.description")}</CardDescription>
               </div>
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={() => setRuleDialog({ id: crypto.randomUUID(), action: "expire", expiration_days: 30, enabled: true })}>{t("bucketDetail:lifecycle.addRule")}</Button>
+                <Button size="sm" variant="outline" onClick={() => setRuleDialog({ id: crypto.randomUUID(), action: "expire", expiration_days: 30, enabled: true, expiration: { days: 30 } })}>{t("bucketDetail:lifecycle.addRule")}</Button>
                 <Button size="sm" onClick={() => saveLifecycleMutation.mutate(lifecycleDraft)} disabled={saveLifecycleMutation.isPending}>{t("common:save")}</Button>
               </div>
             </CardHeader>
@@ -1231,9 +1227,9 @@ export function BucketDetailPage() {
                   {lifecycleDraft.map((rule) => (
                     <tr key={rule.id} className="border-b">
                       <td className="p-3">{rule.name || rule.id}</td>
-                      <td className="p-3 font-mono">{rule.prefix || "*"}</td>
-                      <td className="p-3">{LIFECYCLE_ACTIONS.find((a) => a.value === (rule.action || "expire"))?.label ?? rule.action}</td>
-                      <td className="p-3">{rule.expiration_days}</td>
+                      <td className="p-3 font-mono">{rule.filter?.prefix || rule.filter?.and?.prefix || rule.prefix || "*"}</td>
+                      <td className="p-3">{lifecycleRuleSummaryParts(rule).map((part) => t(`bucketDetail:lifecycle.${part.key}`, part.values)).join(", ") || "—"}</td>
+                      <td className="p-3">{rule.expiration?.days || rule.noncurrent_version_expiration?.noncurrent_days || rule.abort_incomplete_multipart_upload?.days_after_initiation || rule.transition?.days || rule.expiration_days || "—"}</td>
                       <td className="p-3">{rule.enabled ? t("common:enabled") : t("common:disabled")}</td>
                       <td className="p-3">
                         <Button size="sm" variant="ghost" onClick={() => setRuleDialog({ ...rule })}>{t("bucketDetail:lifecycle.edit")}</Button>
@@ -1516,19 +1512,71 @@ export function BucketDetailPage() {
 
       {/* Lifecycle rule dialog */}
       <Dialog open={!!ruleDialog} onOpenChange={(o) => !o && setRuleDialog(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{lifecycleDraft.some((r) => r.id === ruleDialog?.id) ? t("bucketDetail:lifecycleRule.edit") : t("bucketDetail:lifecycleRule.new")}</DialogTitle></DialogHeader>
           {ruleDialog && (
             <div className="space-y-3">
               <div><Label>{t("common:name")}</Label><Input value={ruleDialog.name ?? ""} onChange={(e) => setRuleDialog({ ...ruleDialog, name: e.target.value })} /></div>
-              <div><Label>{t("bucketDetail:lifecycle.columns.prefix")}</Label><Input value={ruleDialog.prefix ?? ""} onChange={(e) => setRuleDialog({ ...ruleDialog, prefix: e.target.value })} placeholder="logs/" /></div>
-              <div><Label>{t("bucketDetail:lifecycle.columns.action")}</Label>
-                <Select value={ruleDialog.action || "expire"} onValueChange={(v) => setRuleDialog({ ...ruleDialog, action: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>{LIFECYCLE_ACTIONS.map((a) => <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>)}</SelectContent>
-                </Select>
+              <div><Label>{t("bucketDetail:lifecycle.columns.prefix")}</Label><Input value={ruleDialog.filter?.prefix ?? ruleDialog.prefix ?? ""} onChange={(e) => setRuleDialog({ ...ruleDialog, prefix: e.target.value, filter: { ...ruleDialog.filter, prefix: e.target.value } })} placeholder="logs/" /></div>
+              <div className="grid grid-cols-2 gap-2">
+                <div><Label>{t("bucketDetail:lifecycle.tagKey")}</Label><Input value={ruleDialog.filter?.tag?.key ?? ""} onChange={(e) => setRuleDialog({ ...ruleDialog, filter: { ...ruleDialog.filter, tag: { key: e.target.value, value: ruleDialog.filter?.tag?.value ?? "" } } })} /></div>
+                <div><Label>{t("bucketDetail:lifecycle.tagValue")}</Label><Input value={ruleDialog.filter?.tag?.value ?? ""} onChange={(e) => setRuleDialog({ ...ruleDialog, filter: { ...ruleDialog.filter, tag: { key: ruleDialog.filter?.tag?.key ?? "", value: e.target.value } } })} /></div>
               </div>
-              <div><Label>{t("bucketDetail:lifecycle.columns.days")}</Label><Input type="number" value={ruleDialog.expiration_days} onChange={(e) => setRuleDialog({ ...ruleDialog, expiration_days: parseInt(e.target.value, 10) || 0 })} /></div>
+              <div className="grid grid-cols-2 gap-2">
+                <div><Label>{t("bucketDetail:lifecycle.sizeGreater")}</Label><Input type="number" value={ruleDialog.filter?.object_size_greater_than ?? ""} onChange={(e) => setRuleDialog({ ...ruleDialog, filter: { ...ruleDialog.filter, object_size_greater_than: e.target.value ? Number(e.target.value) : undefined } })} /></div>
+                <div><Label>{t("bucketDetail:lifecycle.sizeLess")}</Label><Input type="number" value={ruleDialog.filter?.object_size_less_than ?? ""} onChange={(e) => setRuleDialog({ ...ruleDialog, filter: { ...ruleDialog.filter, object_size_less_than: e.target.value ? Number(e.target.value) : undefined } })} /></div>
+              </div>
+              <div><Label>{t("bucketDetail:lifecycle.expireDays")}</Label><Input type="number" value={ruleDialog.expiration?.days ?? (ruleDialog.action === "expire" || !ruleDialog.action ? ruleDialog.expiration_days : "")} onChange={(e) => {
+                const days = parseInt(e.target.value, 10) || 0;
+                setRuleDialog({ ...ruleDialog, expiration_days: days, action: "expire", expiration: { ...ruleDialog.expiration, days, expired_object_delete_marker: false } });
+              }} /></div>
+              <div><Label>{t("bucketDetail:lifecycle.expireDate")}</Label><Input type="date" value={ruleDialog.expiration?.date?.slice(0, 10) ?? ""} onChange={(e) => setRuleDialog({ ...ruleDialog, expiration: { ...ruleDialog.expiration, date: e.target.value } })} /></div>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!ruleDialog.expiration?.expired_object_delete_marker} onChange={(e) => setRuleDialog({ ...ruleDialog, expiration: { expired_object_delete_marker: e.target.checked } })} />{t("bucketDetail:lifecycle.expiredMarker")}</label>
+              <div><Label>{t("bucketDetail:lifecycle.noncurrentDays")}</Label><Input type="number" value={ruleDialog.noncurrent_version_expiration?.noncurrent_days ?? (ruleDialog.action === "expire_noncurrent" ? ruleDialog.expiration_days : "")} onChange={(e) => {
+                const days = parseInt(e.target.value, 10) || 0;
+                setRuleDialog({ ...ruleDialog, noncurrent_version_expiration: days > 0 ? { noncurrent_days: days, newer_noncurrent_versions: ruleDialog.noncurrent_version_expiration?.newer_noncurrent_versions } : undefined });
+              }} /></div>
+              <div><Label>{t("bucketDetail:lifecycle.newerNoncurrent")}</Label><Input type="number" value={ruleDialog.noncurrent_version_expiration?.newer_noncurrent_versions ?? ""} onChange={(e) => {
+                const n = parseInt(e.target.value, 10) || 0;
+                if (!ruleDialog.noncurrent_version_expiration) return;
+                setRuleDialog({ ...ruleDialog, noncurrent_version_expiration: { ...ruleDialog.noncurrent_version_expiration, newer_noncurrent_versions: n || undefined } });
+              }} /></div>
+              <div><Label>{t("bucketDetail:lifecycle.abortDays")}</Label><Input type="number" value={ruleDialog.abort_incomplete_multipart_upload?.days_after_initiation ?? (ruleDialog.action === "abort_multipart" ? ruleDialog.expiration_days : "")} onChange={(e) => {
+                const days = parseInt(e.target.value, 10) || 0;
+                setRuleDialog({ ...ruleDialog, abort_incomplete_multipart_upload: days > 0 ? { days_after_initiation: days } : undefined });
+              }} /></div>
+              <div className="grid grid-cols-2 gap-2">
+                <div><Label>{t("bucketDetail:lifecycle.transitionDays")}</Label><Input type="number" value={ruleDialog.transition?.days ?? ""} onChange={(e) => {
+                  const days = parseInt(e.target.value, 10) || 0;
+                  setRuleDialog({ ...ruleDialog, transition: days > 0 ? { days, storage_class: ruleDialog.transition?.storage_class || "STANDARD_IA" } : undefined });
+                }} /></div>
+                <div><Label>{t("bucketDetail:lifecycle.transitionClass")}</Label>
+                  <Select value={ruleDialog.transition?.storage_class || "none"} onValueChange={(v) => setRuleDialog({ ...ruleDialog, transition: v === "none" ? undefined : { days: ruleDialog.transition?.days || 30, storage_class: v } })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t("bucketDetail:lifecycle.none")}</SelectItem>
+                      <SelectItem value="STANDARD_IA">{t("bucketDetail:lifecycle.classWarm")}</SelectItem>
+                      <SelectItem value="GLACIER">{t("bucketDetail:lifecycle.classCold")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div><Label>{t("bucketDetail:lifecycle.noncurrentTransitionDays")}</Label><Input type="number" value={ruleDialog.noncurrent_version_transition?.noncurrent_days ?? ""} onChange={(e) => {
+                  const days = parseInt(e.target.value, 10) || 0;
+                  setRuleDialog({ ...ruleDialog, noncurrent_version_transition: days > 0 ? { noncurrent_days: days, storage_class: ruleDialog.noncurrent_version_transition?.storage_class || "GLACIER" } : undefined });
+                }} /></div>
+                <div><Label>{t("bucketDetail:lifecycle.noncurrentTransitionClass")}</Label>
+                  <Select value={ruleDialog.noncurrent_version_transition?.storage_class || "none"} onValueChange={(v) => setRuleDialog({ ...ruleDialog, noncurrent_version_transition: v === "none" ? undefined : { noncurrent_days: ruleDialog.noncurrent_version_transition?.noncurrent_days || 30, storage_class: v } })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t("bucketDetail:lifecycle.none")}</SelectItem>
+                      <SelectItem value="STANDARD_IA">{t("bucketDetail:lifecycle.classWarm")}</SelectItem>
+                      <SelectItem value="GLACIER">{t("bucketDetail:lifecycle.classCold")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ruleDialog.enabled} onChange={(e) => setRuleDialog({ ...ruleDialog, enabled: e.target.checked })} />{t("common:enabled")}</label>
             </div>
           )}
@@ -1536,10 +1584,27 @@ export function BucketDetailPage() {
             <Button variant="outline" onClick={() => setRuleDialog(null)}>{t("common:cancel")}</Button>
             <Button onClick={() => {
               if (!ruleDialog) return;
+              const prefix = ruleDialog.filter?.prefix ?? ruleDialog.prefix ?? "";
+              const tag = ruleDialog.filter?.tag?.key ? ruleDialog.filter.tag : undefined;
+              const gt = ruleDialog.filter?.object_size_greater_than;
+              const lt = ruleDialog.filter?.object_size_less_than;
+              const predicates = [prefix, tag, gt != null, lt != null].filter(Boolean).length;
+              const filter = predicates > 1
+                ? { and: { prefix: prefix || undefined, tags: tag ? [tag] : undefined, object_size_greater_than: gt, object_size_less_than: lt } }
+                : tag
+                  ? { tag }
+                  : gt != null
+                    ? { object_size_greater_than: gt }
+                    : lt != null
+                      ? { object_size_less_than: lt }
+                      : prefix
+                        ? { prefix }
+                        : undefined;
+              const saved: LifecycleRule = { ...ruleDialog, prefix, filter };
               setLifecycleDraft((prev) => {
-                const idx = prev.findIndex((r) => r.id === ruleDialog.id);
-                if (idx >= 0) { const next = [...prev]; next[idx] = ruleDialog; return next; }
-                return [...prev, ruleDialog];
+                const idx = prev.findIndex((r) => r.id === saved.id);
+                if (idx >= 0) { const next = [...prev]; next[idx] = saved; return next; }
+                return [...prev, saved];
               });
               setRuleDialog(null);
             }}>{t("bucketDetail:lifecycleRule.save")}</Button>

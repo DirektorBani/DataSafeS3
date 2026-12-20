@@ -207,6 +207,7 @@ func NewServer(cfg Config) (*Server, error) {
 		}
 	}
 	svc := s3.NewService(backend, meta, signer, cfg.Region, cfg.AccessKey)
+	svc.LifecycleDryRun = envTruthy("STORAGE_LIFECYCLE_DRY_RUN")
 	svc.FederationPeers = func() ([]metadata.FederationCluster, error) {
 		return meta.ListFederationClusters()
 	}
@@ -274,6 +275,7 @@ func NewServer(cfg Config) (*Server, error) {
 			}
 		}
 	}
+	s.svc.LifecycleLeader = s.lifecycleLeader
 	s.routes()
 	if auth.OperatorWriteAllEnabled() {
 		slog.Warn("STORAGE_OPERATOR_WRITE_ALL is enabled: operators can write every bucket; this compatibility mode is removed in 1.7.0")
@@ -1590,8 +1592,12 @@ func (s *Server) handlePutLifecycle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid json"})
 		return
 	}
-	if err := s.meta.SetBucketLifecycle(rec.EffectiveStorageKey(), req.Rules); err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "not found"})
+	if err := s.svc.SetBucketLifecycle(rec.EffectiveStorageKey(), req.Rules); err != nil {
+		if errors.Is(err, metadata.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, map[string]any{"error": "not found"})
+			return
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 	s.logActivity(r, metadata.ActionBucketUpdated, "bucket", bucket)
@@ -1617,6 +1623,13 @@ func (s *Server) AdminToken() (string, error) {
 		UserID:   "admin-bootstrap",
 		Role:     auth.RoleAdministrator,
 	})
+}
+
+func (s *Server) lifecycleLeader(ctx context.Context) bool {
+	if s.haLeader == nil || !s.haLeader.Enabled() {
+		return true
+	}
+	return s.haLeader.IsLeader(ctx)
 }
 
 // PruneLifecycleOnce runs one lifecycle expiration sweep (for tests).

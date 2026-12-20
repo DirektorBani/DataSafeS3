@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { type ColumnDef } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
-import { FolderOpen, Plus, RefreshCw, Trash2, Pin } from "lucide-react";
+import { FolderOpen, Plus, RefreshCw, Trash2, Pin, Shield } from "lucide-react";
 import { BucketEncryptionBadge } from "@/components/encryption/encryption-card";
 import { toast } from "sonner";
 import { api, type Bucket } from "@/lib/api";
@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
+import { BACKUP_TOOLS, backupBucketPolicy, recommendedBackupLifecycle, type BackupTool } from "@/lib/backup-profiles";
 
 type FilesTab = "owned" | "shared" | "tenant";
 
@@ -44,6 +45,11 @@ export function BucketsPage() {
   const [newName, setNewName] = useState("");
   const [newVisibility, setNewVisibility] = useState("private");
   const [deleteTarget, setDeleteTarget] = useState<Bucket | null>(null);
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [backupName, setBackupName] = useState("backups");
+  const [backupTool, setBackupTool] = useState<BackupTool>("veeam");
+  const [backupMode, setBackupMode] = useState<"COMPLIANCE" | "GOVERNANCE">("COMPLIANCE");
+  const [backupDays, setBackupDays] = useState("30");
 
   const buckets = useQuery({
     queryKey: ["buckets", tab],
@@ -76,6 +82,28 @@ export function BucketsPage() {
       setCreateOpen(false);
       setNewName("");
       setNewVisibility("private");
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const backupMutation = useMutation({
+    mutationFn: async () => {
+      const name = backupName.trim();
+      const days = Math.max(1, parseInt(backupDays, 10) || 30);
+      await api.createBucket(name, { visibility: "private" });
+      await api.updateBucketSettings(name, {
+        versioning_enabled: true,
+        object_lock_enabled: true,
+        retention_days: days,
+        retention_mode: backupMode,
+      });
+      await api.putLifecycle(name, recommendedBackupLifecycle());
+      await api.putPolicy(name, backupBucketPolicy(name, backupTool));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["buckets"] });
+      toast.success(t("buckets:backup.created"));
+      setBackupOpen(false);
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -219,6 +247,10 @@ export function BucketsPage() {
               <RefreshCw className={`h-4 w-4 ${buckets.isFetching ? "animate-spin" : ""}`} />
               {t("common:refresh")}
             </Button>
+            <Button size="sm" variant="outline" onClick={() => setBackupOpen(true)}>
+              <Shield className="h-4 w-4" />
+              {t("buckets:actions.immutableBackup")}
+            </Button>
             <Button size="sm" onClick={() => setCreateOpen(true)}>
               <Plus className="h-4 w-4" />
               {t("buckets:actions.create")}
@@ -321,6 +353,52 @@ export function BucketsPage() {
               onClick={() => createMutation.mutate({ name: newName.trim(), visibility: newVisibility })}
             >
               {t("common:create")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={backupOpen} onOpenChange={setBackupOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("buckets:backup.title")}</DialogTitle>
+            <DialogDescription>{t("buckets:backup.description")}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="backup-bucket-name">{t("buckets:fields.bucketName")}</Label>
+              <Input id="backup-bucket-name" value={backupName} onChange={(e) => setBackupName(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>{t("buckets:backup.tool")}</Label>
+              <Select value={backupTool} onValueChange={(v) => setBackupTool(v as BackupTool)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {BACKUP_TOOLS.map((tool) => (
+                    <SelectItem key={tool} value={tool}>{t(`buckets:backup.${tool}`)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>{t("buckets:backup.mode")}</Label>
+              <Select value={backupMode} onValueChange={(v) => setBackupMode(v as "COMPLIANCE" | "GOVERNANCE")}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="COMPLIANCE">{t("buckets:backup.compliance")}</SelectItem>
+                  <SelectItem value="GOVERNANCE">{t("buckets:backup.governance")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="backup-days">{t("buckets:backup.days")}</Label>
+              <Input id="backup-days" type="number" min={1} value={backupDays} onChange={(e) => setBackupDays(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBackupOpen(false)}>{t("common:cancel")}</Button>
+            <Button disabled={!backupName.trim() || backupMutation.isPending} onClick={() => backupMutation.mutate()}>
+              {t("buckets:backup.submit")}
             </Button>
           </DialogFooter>
         </DialogContent>

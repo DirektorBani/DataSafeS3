@@ -164,14 +164,20 @@ func TestLifecycleFilterRoundTripAndReject(t *testing.T) {
 	if !strings.Contains(got, "logs/") || !strings.Contains(got, "<Days>30</Days>") {
 		t.Fatalf("round trip: %s", got)
 	}
-	bad := `<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Rule><ID>nc</ID><Filter><Prefix>logs/</Prefix></Filter><Status>Enabled</Status><NoncurrentVersionExpiration><NoncurrentDays>1</NoncurrentDays></NoncurrentVersionExpiration></Rule></LifecycleConfiguration>`
+	noncurrent := `<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Rule><ID>nc</ID><Filter><Prefix>logs/</Prefix></Filter><Status>Enabled</Status><NoncurrentVersionExpiration><NoncurrentDays>1</NoncurrentDays></NoncurrentVersionExpiration></Rule></LifecycleConfiguration>`
+	put(t, ts.URL, creds, "/life?lifecycle", noncurrent)
+	got = getRaw(t, ts.URL, creds, "/life?lifecycle")
+	if !strings.Contains(got, "NoncurrentVersionExpiration") || !strings.Contains(got, "<NoncurrentDays>1</NoncurrentDays>") {
+		t.Fatalf("noncurrent round trip: %s", got)
+	}
+	bad := `<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Rule><ID>bad</ID><Filter><Prefix>logs/</Prefix></Filter><Status>Enabled</Status></Rule></LifecycleConfiguration>`
 	status := putStatus(t, ts.URL, creds, "/life?lifecycle", bad)
 	if status != http.StatusBadRequest {
-		t.Fatalf("noncurrent status %d", status)
+		t.Fatalf("empty action status %d", status)
 	}
 	got = getRaw(t, ts.URL, creds, "/life?lifecycle")
-	if !strings.Contains(got, "logs/") || strings.Contains(got, "<Days>0</Days>") {
-		t.Fatalf("rejected rule changed the stored prefix rule: %s", got)
+	if !strings.Contains(got, "NoncurrentVersionExpiration") || strings.Contains(got, "<Days>0</Days>") {
+		t.Fatalf("rejected rule changed the stored noncurrent rule: %s", got)
 	}
 }
 
