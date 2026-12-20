@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"sync"
 
 	"github.com/DirektorBani/datasafe/internal/integrity"
 )
@@ -83,13 +84,23 @@ func (b *Backend) HealCorruptObject(bucket, key, versionID, sha256hex, crc64nvme
 // reconstruction drop shards until Decode succeeds.
 func (b *Backend) readShardsAllowCorrupt(ctx context.Context, set *Set, bucket, key, versionID string, meta objectMeta) [][]byte {
 	total := b.layout.Total()
-	shards := make([][]byte, total)
-	for i := 0; i < total && i < len(set.Drives); i++ {
-		payload, ok := b.readOneShard(ctx, set.Drives[i], bucket, key, versionID, i, meta.Generation)
-		if !ok {
-			continue
-		}
-		shards[i] = payload
+	n := total
+	if n > len(set.Drives) {
+		n = len(set.Drives)
 	}
+	shards := make([][]byte, total)
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			payload, ok := b.readOneShard(ctx, set.Drives[i], bucket, key, versionID, i, meta.Generation)
+			if !ok {
+				return
+			}
+			shards[i] = payload
+		}(i)
+	}
+	wg.Wait()
 	return shards
 }

@@ -879,7 +879,6 @@ func (s *Server) routes() {
 	mux.HandleFunc("POST /api/v1/erasure/heal", adminOnly(s.handleErasureHeal))
 	mux.HandleFunc("POST /api/v1/erasure/rebalance", adminOnly(s.handleErasureRebalance))
 	mux.HandleFunc("POST /api/v1/erasure/expand", adminOnly(s.handleErasureExpand))
-	s.registerErasurePeerRoutes(mux)
 	mux.HandleFunc("POST /api/v1/clusters/pairing-codes", adminOnly(s.handleCreateClusterPairingCode))
 	mux.HandleFunc("POST /api/v1/clusters/pair/join", adminOnly(s.handleClusterPairJoin))
 	mux.HandleFunc("POST /api/v1/clusters/pair/complete", s.handleClusterPairComplete)

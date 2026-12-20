@@ -215,17 +215,7 @@ func (b *Backend) writeMetaQuorum(ctx context.Context, set *Set, bucket, key, ve
 		return err
 	}
 	rel := metaRel(bucket, key, versionID)
-	ok := 0
-	var firstErr error
-	for _, d := range set.Drives {
-		if err := b.transport.Put(ctx, d, rel, data); err != nil {
-			if firstErr == nil {
-				firstErr = err
-			}
-			continue
-		}
-		ok++
-	}
+	ok, firstErr := b.fanoutPuts(ctx, set.Drives, rel, data)
 	if ok < b.layout.WriteQuorum() {
 		if firstErr != nil {
 			return fmt.Errorf("%w: meta %d/%d: %v", ErrQuorum, ok, len(set.Drives), firstErr)
@@ -265,27 +255,48 @@ func (b *Backend) readMeta(ctx context.Context, bucket, key, versionID string) (
 
 func (b *Backend) readMetaFromSet(ctx context.Context, set *Set, bucket, key, versionID string) (objectMeta, error) {
 	rel := metaRel(bucket, key, versionID)
+	type metaHit struct {
+		meta objectMeta
+		err  error
+		ok   bool
+	}
+	hits := make([]metaHit, len(set.Drives))
+	var wg sync.WaitGroup
+	for i, d := range set.Drives {
+		wg.Add(1)
+		go func(i int, d Drive) {
+			defer wg.Done()
+			data, err := b.transport.Get(ctx, d, rel)
+			if err != nil {
+				if os.IsNotExist(err) {
+					hits[i] = metaHit{err: storage.ErrNotFound}
+					return
+				}
+				hits[i] = metaHit{err: err}
+				return
+			}
+			var meta objectMeta
+			if err := json.Unmarshal(data, &meta); err != nil {
+				hits[i] = metaHit{err: err}
+				return
+			}
+			hits[i] = metaHit{meta: meta, ok: true}
+		}(i, d)
+	}
+	wg.Wait()
 	var best objectMeta
 	found := false
 	var lastErr error
-	for _, d := range set.Drives {
-		data, err := b.transport.Get(ctx, d, rel)
-		if err != nil {
-			if os.IsNotExist(err) {
-				lastErr = storage.ErrNotFound
-				continue
+	for _, hit := range hits {
+		if hit.ok {
+			if !found || hit.meta.Generation > best.Generation {
+				best = hit.meta
+				found = true
 			}
-			lastErr = err
 			continue
 		}
-		var meta objectMeta
-		if err := json.Unmarshal(data, &meta); err != nil {
-			lastErr = err
-			continue
-		}
-		if !found || meta.Generation > best.Generation {
-			best = meta
-			found = true
+		if hit.err != nil {
+			lastErr = hit.err
 		}
 	}
 	if found {
@@ -337,18 +348,29 @@ func (b *Backend) PutObjectVersion(ctx context.Context, bucket, key, versionID s
 	checksums := make([]string, len(shards))
 	ok := 0
 	var firstErr error
+	var putMu sync.Mutex
+	var putWG sync.WaitGroup
 	for i, shard := range shards {
 		checksums[i] = checksumHex(shard)
-		wrapped := WrapShard(gen, shard)
-		rel := shardGenRel(bucket, key, versionID, i, gen)
-		if err := b.transport.Put(ctx, set.Drives[i], rel, wrapped); err != nil {
-			if firstErr == nil {
-				firstErr = err
+		putWG.Add(1)
+		go func(i int, shard []byte) {
+			defer putWG.Done()
+			wrapped := WrapShard(gen, shard)
+			rel := shardGenRel(bucket, key, versionID, i, gen)
+			if err := b.transport.Put(ctx, set.Drives[i], rel, wrapped); err != nil {
+				putMu.Lock()
+				if firstErr == nil {
+					firstErr = err
+				}
+				putMu.Unlock()
+				return
 			}
-			continue
-		}
-		ok++
+			putMu.Lock()
+			ok++
+			putMu.Unlock()
+		}(i, shard)
 	}
+	putWG.Wait()
 	if ok < b.layout.WriteQuorum() {
 		b.cleanupGen(ctx, set, bucket, key, versionID, gen)
 		if firstErr != nil {
@@ -377,20 +399,58 @@ func (b *Backend) PutObjectVersion(ctx context.Context, bucket, key, versionID s
 }
 
 func (b *Backend) cleanupGen(ctx context.Context, set *Set, bucket, key, versionID string, gen uint64) {
+	var wg sync.WaitGroup
 	for i, d := range set.Drives {
-		_ = b.transport.Delete(ctx, d, shardGenRel(bucket, key, versionID, i, gen))
+		wg.Add(1)
+		go func(i int, d Drive) {
+			defer wg.Done()
+			_ = b.transport.Delete(ctx, d, shardGenRel(bucket, key, versionID, i, gen))
+		}(i, d)
 	}
+	wg.Wait()
 }
 
 func (b *Backend) promoteGen(ctx context.Context, set *Set, bucket, key, versionID string, gen uint64) {
+	var wg sync.WaitGroup
 	for i, d := range set.Drives {
-		blob, err := b.transport.Get(ctx, d, shardGenRel(bucket, key, versionID, i, gen))
-		if err != nil {
-			continue
-		}
-		_ = b.transport.Put(ctx, d, shardRel(bucket, key, versionID, i), blob)
-		_ = b.transport.Delete(ctx, d, shardGenRel(bucket, key, versionID, i, gen))
+		wg.Add(1)
+		go func(i int, d Drive) {
+			defer wg.Done()
+			blob, err := b.transport.Get(ctx, d, shardGenRel(bucket, key, versionID, i, gen))
+			if err != nil {
+				return
+			}
+			_ = b.transport.Put(ctx, d, shardRel(bucket, key, versionID, i), blob)
+			_ = b.transport.Delete(ctx, d, shardGenRel(bucket, key, versionID, i, gen))
+		}(i, d)
 	}
+	wg.Wait()
+}
+
+func (b *Backend) fanoutPuts(ctx context.Context, drives []Drive, rel string, data []byte) (int, error) {
+	ok := 0
+	var firstErr error
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, d := range drives {
+		wg.Add(1)
+		go func(d Drive) {
+			defer wg.Done()
+			if err := b.transport.Put(ctx, d, rel, data); err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+				}
+				mu.Unlock()
+				return
+			}
+			mu.Lock()
+			ok++
+			mu.Unlock()
+		}(d)
+	}
+	wg.Wait()
+	return ok, firstErr
 }
 
 func md5Sum(data []byte) []byte {
@@ -427,22 +487,66 @@ func writeShard(path string, data []byte) error {
 }
 
 func (b *Backend) readShards(ctx context.Context, set *Set, bucket, key, versionID string, meta objectMeta) ([][]byte, int, error) {
-	total := b.layout.Total()
-	shards := make([][]byte, total)
-	valid := 0
-	for i := 0; i < total && i < len(set.Drives); i++ {
-		payload, ok := b.readOneShard(ctx, set.Drives[i], bucket, key, versionID, i, meta.Generation)
-		if !ok {
-			continue
-		}
-		if len(meta.Checksums) == total && meta.Checksums[i] != "" && checksumHex(payload) != meta.Checksums[i] {
-			continue
-		}
-		shards[i] = payload
-		valid++
+	if ctx == nil {
+		ctx = context.Background()
 	}
-	if valid < b.layout.ReadQuorum() {
-		return nil, valid, fmt.Errorf("%w: have %d valid shards, need %d", ErrQuorum, valid, b.layout.ReadQuorum())
+	total := b.layout.Total()
+	n := total
+	if n > len(set.Drives) {
+		n = len(set.Drives)
+	}
+	shards := make([][]byte, total)
+	need := b.layout.ReadQuorum()
+	if n == 0 {
+		return nil, 0, fmt.Errorf("%w: have 0 valid shards, need %d", ErrQuorum, need)
+	}
+
+	readCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	type shardHit struct {
+		i       int
+		payload []byte
+		ok      bool
+	}
+	ch := make(chan shardHit, n)
+	for i := 0; i < n; i++ {
+		go func(i int) {
+			payload, ok := b.readOneShard(readCtx, set.Drives[i], bucket, key, versionID, i, meta.Generation)
+			if ok && len(meta.Checksums) == total && meta.Checksums[i] != "" && checksumHex(payload) != meta.Checksums[i] {
+				ok = false
+				payload = nil
+			}
+			ch <- shardHit{i: i, payload: payload, ok: ok}
+		}(i)
+	}
+
+	valid := 0
+	got := 0
+	for got < n {
+		hit := <-ch
+		got++
+		if !hit.ok {
+			continue
+		}
+		shards[hit.i] = hit.payload
+		valid++
+		if valid >= need {
+			cancel()
+			if remain := n - got; remain > 0 {
+				go func(left int) {
+					for j := 0; j < left; j++ {
+						<-ch
+					}
+				}(remain)
+			}
+			out := make([][]byte, total)
+			copy(out, shards)
+			return out, valid, nil
+		}
+	}
+	if valid < need {
+		return nil, valid, fmt.Errorf("%w: have %d valid shards, need %d", ErrQuorum, valid, need)
 	}
 	return shards, valid, nil
 }
@@ -563,13 +667,19 @@ func (b *Backend) DeleteObjectVersion(ctx context.Context, bucket, key, versionI
 		set = b.pool.Place(bucket, key, versionID)
 	}
 	if set != nil {
+		var wg sync.WaitGroup
 		for i, d := range set.Drives {
-			_ = b.transport.Delete(ctx, d, shardRel(bucket, key, versionID, i))
-			if meta.Generation > 0 {
-				_ = b.transport.Delete(ctx, d, shardGenRel(bucket, key, versionID, i, meta.Generation))
-			}
-			_ = b.transport.Delete(ctx, d, metaRel(bucket, key, versionID))
+			wg.Add(1)
+			go func(i int, d Drive) {
+				defer wg.Done()
+				_ = b.transport.Delete(ctx, d, shardRel(bucket, key, versionID, i))
+				if meta.Generation > 0 {
+					_ = b.transport.Delete(ctx, d, shardGenRel(bucket, key, versionID, i, meta.Generation))
+				}
+				_ = b.transport.Delete(ctx, d, metaRel(bucket, key, versionID))
+			}(i, d)
 		}
+		wg.Wait()
 	}
 	if b.staging != nil {
 		_ = b.staging.DeleteObject(ctx, bucket, key)
@@ -684,6 +794,9 @@ func (b *Backend) SetPeers(peers map[string]string) {
 	if b.pool != nil {
 		attachEndpoints(b.pool, b.peers)
 	}
+	if b.transport != nil {
+		b.transport.clearFailures()
+	}
 }
 
 // Pool returns a copy of the current topology.
@@ -697,6 +810,9 @@ func (b *Backend) Pool() Pool {
 }
 
 func (b *Backend) refreshHealth(ctx context.Context) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	st := b.collectStatus(ctx)
 	h := storage.BackendHealth{Degraded: st.Degraded, DegradedSets: st.DegradedObjects}
 	b.mu.Lock()
@@ -729,21 +845,35 @@ func (b *Backend) collectStatus(ctx context.Context) PoolStatus {
 	}
 
 	nodeMap := map[string]*NodeStatus{}
-	for _, d := range pool.AllDrives() {
-		ds := DriveStatus{ID: d.ID, NodeID: d.NodeID, Path: d.Path, Endpoint: d.Endpoint}
-		if err := b.transport.Ping(ctx, d); err != nil {
-			ds.Online = false
-			ds.Error = err.Error()
-			st.DrivesOffline++
-		} else {
-			ds.Online = true
+	drives := pool.AllDrives()
+	driveStatus := make([]DriveStatus, len(drives))
+	var pingWG sync.WaitGroup
+	for i, d := range drives {
+		pingWG.Add(1)
+		go func(i int, d Drive) {
+			defer pingWG.Done()
+			ds := DriveStatus{ID: d.ID, NodeID: d.NodeID, Path: d.Path, Endpoint: d.Endpoint}
+			if err := b.transport.Ping(ctx, d); err != nil {
+				ds.Online = false
+				ds.Error = err.Error()
+			} else {
+				ds.Online = true
+			}
+			driveStatus[i] = ds
+		}(i, d)
+	}
+	pingWG.Wait()
+	for _, ds := range driveStatus {
+		if ds.Online {
 			st.DrivesOnline++
+		} else {
+			st.DrivesOffline++
 		}
 		st.Drives = append(st.Drives, ds)
-		ns, ok := nodeMap[d.NodeID]
+		ns, ok := nodeMap[ds.NodeID]
 		if !ok {
-			ns = &NodeStatus{ID: d.NodeID}
-			nodeMap[d.NodeID] = ns
+			ns = &NodeStatus{ID: ds.NodeID}
+			nodeMap[ds.NodeID] = ns
 		}
 		ns.DrivesTotal++
 		if ds.Online {
@@ -769,13 +899,24 @@ func (b *Backend) collectStatus(ctx context.Context) PoolStatus {
 }
 
 func (b *Backend) countDegraded(ctx context.Context) int {
+	drives := b.pool.AllDrives()
+	listed := make([][]string, len(drives))
+	var wg sync.WaitGroup
+	for i, d := range drives {
+		wg.Add(1)
+		go func(i int, d Drive) {
+			defer wg.Done()
+			rels, err := b.transport.ListMeta(ctx, d)
+			if err != nil {
+				return
+			}
+			listed[i] = rels
+		}(i, d)
+	}
+	wg.Wait()
 	seen := map[string]struct{}{}
 	degraded := 0
-	for _, d := range b.pool.AllDrives() {
-		rels, err := b.transport.ListMeta(ctx, d)
-		if err != nil {
-			continue
-		}
+	for _, rels := range listed {
 		for _, rel := range rels {
 			if _, ok := seen[rel]; ok {
 				continue
@@ -832,11 +973,22 @@ func (b *Backend) HealOnce(ctx context.Context) (int64, error) {
 
 	var healedBytes int64
 	seen := map[string]struct{}{}
-	for _, d := range b.pool.AllDrives() {
-		rels, err := b.transport.ListMeta(ctx, d)
-		if err != nil {
-			continue
-		}
+	drives := b.pool.AllDrives()
+	listed := make([][]string, len(drives))
+	var listWG sync.WaitGroup
+	for i, d := range drives {
+		listWG.Add(1)
+		go func(i int, d Drive) {
+			defer listWG.Done()
+			rels, err := b.transport.ListMeta(ctx, d)
+			if err != nil {
+				return
+			}
+			listed[i] = rels
+		}(i, d)
+	}
+	listWG.Wait()
+	for _, rels := range listed {
 		for _, rel := range rels {
 			select {
 			case <-ctx.Done():
@@ -873,14 +1025,23 @@ func (b *Backend) healObject(ctx context.Context, set *Set, bucket, key, version
 
 	metaBytes, _ := json.Marshal(meta)
 	var healed int64
+	var healMu sync.Mutex
+	var healWG sync.WaitGroup
 	for _, d := range set.Drives {
-		if _, err := b.transport.Get(ctx, d, metaRel(bucket, key, versionID)); err == nil {
-			continue
-		}
-		if err := b.transport.Put(ctx, d, metaRel(bucket, key, versionID), metaBytes); err == nil {
-			healed += int64(len(metaBytes))
-		}
+		healWG.Add(1)
+		go func(d Drive) {
+			defer healWG.Done()
+			if _, err := b.transport.Get(ctx, d, metaRel(bucket, key, versionID)); err == nil {
+				return
+			}
+			if err := b.transport.Put(ctx, d, metaRel(bucket, key, versionID), metaBytes); err == nil {
+				healMu.Lock()
+				healed += int64(len(metaBytes))
+				healMu.Unlock()
+			}
+		}(d)
 	}
+	healWG.Wait()
 
 	shards, valid, err := b.readShards(ctx, set, bucket, key, versionID, meta)
 	if err != nil {
@@ -901,16 +1062,24 @@ func (b *Backend) healObject(ctx context.Context, set *Set, bucket, key, version
 	if gen == 0 {
 		gen = 1
 	}
+	var shardWG sync.WaitGroup
 	for i, shard := range newShards {
 		if shards[i] != nil {
 			continue
 		}
-		wrapped := WrapShard(gen, shard)
-		if err := b.transport.Put(ctx, set.Drives[i], shardRel(bucket, key, versionID, i), wrapped); err != nil {
-			continue
-		}
-		healed += int64(len(wrapped))
+		shardWG.Add(1)
+		go func(i int, shard []byte) {
+			defer shardWG.Done()
+			wrapped := WrapShard(gen, shard)
+			if err := b.transport.Put(ctx, set.Drives[i], shardRel(bucket, key, versionID, i), wrapped); err != nil {
+				return
+			}
+			healMu.Lock()
+			healed += int64(len(wrapped))
+			healMu.Unlock()
+		}(i, shard)
 	}
+	shardWG.Wait()
 	return healed, nil
 }
 

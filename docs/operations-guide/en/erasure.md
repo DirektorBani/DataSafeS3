@@ -24,7 +24,7 @@ Set `STORAGE_ERASURE_LAYOUT` to one of those names. Any `N+M` pair with `N>=1` a
 
 `STORAGE_ERASURE_DATA_PATHS` lists every drive as `nodeID:/path`. Objects hash onto an erasure set with a placement ring (64 virtual nodes per set). Shard *i* of an object lives on drive *i* of that set.
 
-When the drive belongs to another node, the coordinator writes and reads the shard over HTTP. Set `STORAGE_ERASURE_PEERS` to `nodeID=http://host:port` entries. Authenticate with `STORAGE_ERASURE_PEER_TOKEN`. Optional mTLS uses `STORAGE_ERASURE_TLS_CERT`, `STORAGE_ERASURE_TLS_KEY`, and `STORAGE_ERASURE_TLS_CA`. Peer routes are `/internal/erasure/v1/` on the public listener and on `STORAGE_INTERNAL_ADDR` when that listener is enabled.
+When the drive belongs to another node, the coordinator writes and reads the shard over HTTP. Set `STORAGE_ERASURE_PEERS` to `nodeID=http://host:port` entries that point at `STORAGE_INTERNAL_ADDR`, not the public S3 port. Authenticate with `STORAGE_ERASURE_PEER_TOKEN`. Optional mTLS uses `STORAGE_ERASURE_TLS_CERT`, `STORAGE_ERASURE_TLS_KEY`, and `STORAGE_ERASURE_TLS_CA`. Peer routes `/internal/erasure/v1/` are served only on the internal listener (`:9002` by default when erasure peers are configured; Helm cluster uses `:9001`).
 
 Each shard is wrapped with a generation number and a SHA-256 checksum. A checksum mismatch is treated as bit-rot: the shard is discarded and reconstructed from the remaining quorum.
 
@@ -70,7 +70,7 @@ Admin API (JWT):
 
 ## Deployment
 
-- Compose multi-node: `deploy/compose/docker-compose.erasure-multinode.yml` (six nodes, 4+2).
+- Compose multi-node: `deploy/compose/docker-compose.erasure-multinode.yml` (six nodes, 4+2). Peer URLs use `:9002` (`STORAGE_INTERNAL_ADDR`).
 - Helm: `deploy/helm/datasafes3/values-erasure.yaml` (six pods, internal peer port 9001).
 - Single-process lab volumes still work with `deploy/compose/docker-compose.ha-erasure.yml`.
 
@@ -84,4 +84,4 @@ Grafana dashboard: `deploy/docker/grafana/dashboards/datasafe-cluster.json`.
 
 ## Chaos coverage
 
-`go test ./internal/storage/erasure/` includes drive loss up to the parity limit, writes beyond quorum, concurrent reads and writes during failure, bit-rot heal, multi-node kill and recovery, pool expansion, and rebalance. Objects are compared byte-for-byte.
+`go test ./internal/storage/erasure/` includes drive loss up to the parity limit, writes beyond quorum, concurrent reads and writes during failure, bit-rot heal, multi-node kill and recovery, pool expansion, rebalance, and degraded 4+2 I/O against blackhole or unreachable peers. Objects are compared byte-for-byte.

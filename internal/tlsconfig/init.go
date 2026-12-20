@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,6 +24,7 @@ type InitOptions struct {
 	ClientCN   string
 	Days       int
 	DataDir    string
+	Owner      string // optional uid:gid applied after writing PEM files
 }
 
 // InitResult is printed as a verification checklist.
@@ -112,11 +114,15 @@ func Init(opts InitOptions) (InitResult, error) {
 	if err := ValidatePEMFiles(res.CertFile, res.KeyFile, opts.Hosts); err != nil {
 		return InitResult{}, err
 	}
+	if err := applyOwner(opts.Owner, res); err != nil {
+		return InitResult{}, err
+	}
 	res.Checks = append(res.Checks,
 		"certificate and private key load as a pair",
 		"certificate is currently valid",
 		"SAN list covers: "+strings.Join(opts.Hosts, ", "),
 		"private key permissions are 0600 or tighter",
+		"in the official container, PEM files must be readable by UID 65532 (storage-cli tls init --owner 65532:65532)",
 	)
 	if opts.EnvFile != "" {
 		if err := writeEnvFile(opts.EnvFile, opts, res); err != nil {
@@ -161,6 +167,44 @@ func writeEnvFile(path string, opts InitOptions, res InitResult) error {
 		filtered += "\n"
 	}
 	return os.WriteFile(path, []byte(filtered+block), 0o600)
+}
+
+func applyOwner(owner string, res InitResult) error {
+	owner = strings.TrimSpace(owner)
+	if owner == "" {
+		return nil
+	}
+	uidStr, gidStr, ok := strings.Cut(owner, ":")
+	if !ok {
+		gidStr = uidStr
+	}
+	uid, err := strconv.Atoi(strings.TrimSpace(uidStr))
+	if err != nil {
+		return fmt.Errorf("--owner uid: %w", err)
+	}
+	gid, err := strconv.Atoi(strings.TrimSpace(gidStr))
+	if err != nil {
+		return fmt.Errorf("--owner gid: %w", err)
+	}
+	paths := []string{res.CertFile, res.KeyFile, res.CAFile, res.ClientCert, res.ClientKey}
+	seenDir := map[string]struct{}{}
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		if err := os.Chown(p, uid, gid); err != nil {
+			return fmt.Errorf("chown %s to %d:%d: %w", p, uid, gid, err)
+		}
+		dir := filepath.Dir(p)
+		if _, ok := seenDir[dir]; ok {
+			continue
+		}
+		seenDir[dir] = struct{}{}
+		if err := os.Chown(dir, uid, gid); err != nil {
+			return fmt.Errorf("chown %s to %d:%d: %w", dir, uid, gid, err)
+		}
+	}
+	return nil
 }
 
 func stripTLSEnv(s string) string {

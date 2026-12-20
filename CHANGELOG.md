@@ -35,6 +35,10 @@ All notable changes to DataSafeS3 are documented in this file.
 
 ### Fixed
 
+- **Multi-node erasure peer port.** Compose `STORAGE_ERASURE_PEERS` now uses the internal listener `:9002`. Shard RPCs stay on `InternalHandler()`; the public S3 mux no longer registers `/internal/erasure/v1/`.
+- **Degraded erasure I/O.** Peer HTTP uses a short dial and response-header timeout. Reads return after the data-shard quorum and cancel remaining peer requests. Writes fan out in parallel and skip recently unreachable peers so 4+2 stays responsive with two nodes down.
+- **Erasure data paths in the container.** `docker-entrypoint.sh` strips the `nodeID:` prefix from `STORAGE_ERASURE_DATA_PATHS` before `mkdir` and `chown`.
+- **TLS keys in the container.** The entrypoint makes PEM files readable by UID `65532` when the mount is writable, or exits with an ownership hint. `storage-cli tls init --owner 65532:65532` sets that owner and keeps key mode `0600`.
 - **1.7.0 changelog.** The 1.7.0 notes claimed cosign image signing. Release images are unsigned; verify them by digest, as 1.7.1 already recorded.
 - Roadmap and changelog links that pointed at the retired `.github/workflows/publish-main.yml` now point at `.gitverse/workflows/release.yaml`.
 

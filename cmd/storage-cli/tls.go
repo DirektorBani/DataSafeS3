@@ -26,6 +26,7 @@ Flags:
   --client-auth                        Issue a client certificate (internal-ca)
   --client-cn NAME                     Client certificate CN
   --days N                             Lifetime in days (default 825)
+  --owner UID[:GID]                    chown written PEM files (container UID 65532)
 `)
 		return nil
 	}
@@ -100,6 +101,12 @@ func runTLSInit(args []string) error {
 				return fmt.Errorf("--days: %w", err)
 			}
 			opts.Days = n
+		case "--owner":
+			i++
+			if i >= len(args) {
+				return fmt.Errorf("--owner requires a value")
+			}
+			opts.Owner = args[i]
 		default:
 			return fmt.Errorf("unknown flag %s", args[i])
 		}

@@ -85,12 +85,3 @@ func (s *Server) handleErasureExpand(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"pool": eb.Status(r.Context())})
 }
-
-func (s *Server) registerErasurePeerRoutes(mux *http.ServeMux) {
-	eb := s.erasureBackend()
-	if eb == nil {
-		return
-	}
-	h := eb.PeerHandler()
-	mux.Handle("/internal/erasure/v1/", h)
-}

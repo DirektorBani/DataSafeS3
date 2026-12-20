@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/DirektorBani/datasafe/internal/storage/erasure"
 )
@@ -174,6 +175,7 @@ func TestChaosMultiNodeKillRecoverExpandRebalance(t *testing.T) {
 
 	// Concurrent reads/writes while nodes are down.
 	var wg sync.WaitGroup
+	var payMu sync.Mutex
 	for i := 0; i < 6; i++ {
 		wg.Add(1)
 		go func(i int) {
@@ -188,7 +190,9 @@ func TestChaosMultiNodeKillRecoverExpandRebalance(t *testing.T) {
 			if err := assertObjectErr(b, key, body); err != nil {
 				t.Errorf("read during failure: %v", err)
 			}
+			payMu.Lock()
 			payloads[key] = body
+			payMu.Unlock()
 		}(i)
 	}
 	wg.Wait()
@@ -231,6 +235,79 @@ func TestChaosMultiNodeKillRecoverExpandRebalance(t *testing.T) {
 	}
 	assertAll(t, cluster.nodes[0].backend, payloads)
 	assertObject(t, cluster.nodes[0].backend, "fresh", fresh)
+}
+
+func TestChaosBlackholePeersDegradedIOIsFast(t *testing.T) {
+	const scheme = "4+2"
+	layout := erasure.Scheme4Plus2()
+	cluster := startCluster(t, scheme, layout.Total())
+	defer cluster.close()
+
+	coord := cluster.nodes[0].backend
+	body := []byte("degraded-before-blackhole")
+	if _, err := coord.PutObject(t.Context(), "chaos", "keep.txt", bytes.NewReader(body), int64(len(body)), "text/plain"); err != nil {
+		t.Fatal(err)
+	}
+
+	cluster.blackhole(layout.Total()-layout.ParityShards, layout.ParityShards)
+
+	start := time.Now()
+	if err := assertObjectErr(coord, "keep.txt", body); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
+		t.Fatalf("degraded GET took %s, want under 3s", elapsed)
+	}
+
+	extra := []byte("degraded-write-blackhole")
+	start = time.Now()
+	if _, err := coord.PutObject(t.Context(), "chaos", "live.txt", bytes.NewReader(extra), int64(len(extra)), "text/plain"); err != nil {
+		t.Fatalf("degraded PUT: %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
+		t.Fatalf("degraded PUT took %s, want under 3s", elapsed)
+	}
+	if err := assertObjectErr(coord, "live.txt", extra); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestChaosUnreachablePeersDegradedIOIsFast(t *testing.T) {
+	const scheme = "4+2"
+	layout := erasure.Scheme4Plus2()
+	cluster := startCluster(t, scheme, layout.Total())
+	defer cluster.close()
+
+	coord := cluster.nodes[0].backend
+	body := []byte("degraded-before-unreachable")
+	if _, err := coord.PutObject(t.Context(), "chaos", "keep.txt", bytes.NewReader(body), int64(len(body)), "text/plain"); err != nil {
+		t.Fatal(err)
+	}
+
+	dead := map[string]string{}
+	for i := layout.Total() - layout.ParityShards; i < layout.Total(); i++ {
+		cluster.nodes[i].srv.Close()
+		cluster.nodes[i].srv = nil
+		dead[cluster.nodes[i].id] = "http://127.0.0.1:1"
+	}
+	for _, n := range cluster.nodes {
+		n.backend.SetPeers(dead)
+	}
+
+	start := time.Now()
+	if err := assertObjectErr(coord, "keep.txt", body); err != nil {
+		t.Fatal(err)
+	}
+	extra := []byte("degraded-write-unreachable")
+	if _, err := coord.PutObject(t.Context(), "chaos", "live.txt", bytes.NewReader(extra), int64(len(extra)), "text/plain"); err != nil {
+		t.Fatalf("degraded PUT: %v", err)
+	}
+	if err := assertObjectErr(coord, "live.txt", extra); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
+		t.Fatalf("degraded GET+PUT took %s, want under 3s", elapsed)
+	}
 }
 
 func TestBackendQuorumWriteFailsWhenTooManyDrivesDown(t *testing.T) {
@@ -309,6 +386,9 @@ func startCluster(t *testing.T, scheme string, n int) *testCluster {
 		holders[i].Store(b)
 		c.nodes[i].backend = b
 	}
+	for _, n := range c.nodes {
+		n.backend.SetPeers(clonePeers(peers))
+	}
 	return c
 }
 
@@ -317,6 +397,22 @@ func (c *testCluster) kill(start, count int) {
 		c.nodes[i].srv.Close()
 		for _, n := range c.nodes {
 			n.backend.SetDriveOffline(c.nodes[i].id, true)
+		}
+	}
+}
+
+func (c *testCluster) blackhole(start, count int) {
+	for i := start; i < start+count && i < len(c.nodes); i++ {
+		n := c.nodes[i]
+		if n.srv != nil {
+			n.srv.Close()
+		}
+		n.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			<-r.Context().Done()
+		}))
+		update := map[string]string{n.id: n.srv.URL}
+		for _, other := range c.nodes {
+			other.backend.SetPeers(update)
 		}
 	}
 }

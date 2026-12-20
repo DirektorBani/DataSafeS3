@@ -24,7 +24,7 @@ DataSafeS3 хранит байты объектов как шарды Рида�
 
 `STORAGE_ERASURE_DATA_PATHS` перечисляет диски как `nodeID:/path`. Объект попадает в набор erasure по кольцу размещения (64 виртуальных узла на набор). Шард *i* лежит на диске *i* этого набора.
 
-Если диск принадлежит другому узлу, координатор пишет и читает шард по HTTP. `STORAGE_ERASURE_PEERS` задаёт записи `nodeID=http://host:port`. Аутентификация — `STORAGE_ERASURE_PEER_TOKEN`. Необязательный mTLS: `STORAGE_ERASURE_TLS_CERT`, `STORAGE_ERASURE_TLS_KEY`, `STORAGE_ERASURE_TLS_CA`. Маршруты peer: `/internal/erasure/v1/` на публичном слушателе и на `STORAGE_INTERNAL_ADDR`, если этот слушатель включён.
+Если диск принадлежит другому узлу, координатор пишет и читает шард по HTTP. `STORAGE_ERASURE_PEERS` задаёт записи `nodeID=http://host:port` на `STORAGE_INTERNAL_ADDR`, не на публичный порт S3. Аутентификация — `STORAGE_ERASURE_PEER_TOKEN`. Необязательный mTLS: `STORAGE_ERASURE_TLS_CERT`, `STORAGE_ERASURE_TLS_KEY`, `STORAGE_ERASURE_TLS_CA`. Маршруты peer `/internal/erasure/v1/` обслуживаются только на внутреннем слушателе (по умолчанию `:9002`, если заданы erasure peers; в Helm-кластере — `:9001`).
 
 Каждый шард обёрнут номером поколения и контрольной суммой SHA-256. Несовпадение суммы считается bit-rot: шард отбрасывается и восстанавливается из оставшегося кворума.
 
@@ -70,7 +70,7 @@ Admin API (JWT):
 
 ## Развёртывание
 
-- Compose multi-node: `deploy/compose/docker-compose.erasure-multinode.yml` (шесть узлов, 4+2).
+- Compose multi-node: `deploy/compose/docker-compose.erasure-multinode.yml` (шесть узлов, 4+2). URL peer используют `:9002` (`STORAGE_INTERNAL_ADDR`).
 - Helm: `deploy/helm/datasafes3/values-erasure.yaml` (шесть pod, внутренний peer-порт 9001).
 - Однопроцессные лабораторные тома по-прежнему работают с `deploy/compose/docker-compose.ha-erasure.yml`.
 
@@ -84,4 +84,4 @@ Admin API (JWT):
 
 ## Chaos-покрытие
 
-`go test ./internal/storage/erasure/` включает отказ дисков до предела чётности, запись сверх кворума, параллельные чтение и запись во время отказа, heal после bit-rot, остановку и возврат узлов, расширение пула и rebalance. Объекты сравниваются байт в байт.
+`go test ./internal/storage/erasure/` включает отказ дисков до предела чётности, запись сверх кворума, параллельные чтение и запись во время отказа, heal после bit-rot, остановку и возврат узлов, расширение пула, rebalance и деградированный ввод-вывод 4+2 при blackhole или недоступных peer. Объекты сравниваются байт в байт.

@@ -36,6 +36,30 @@ func TestInitSelfSignedAndChecklist(t *testing.T) {
 	if !strings.Contains(string(body), "STORAGE_TLS_CERT_FILE=") {
 		t.Fatalf("env %s", body)
 	}
+	if !strings.Contains(out, "UID 65532") {
+		t.Fatalf("checklist missing container UID note\n%s", out)
+	}
+}
+
+func TestInitOwnerKeepsKeyMode(t *testing.T) {
+	dir := t.TempDir()
+	res, err := Init(InitOptions{
+		Mode:   ModeSelfSigned,
+		Hosts:  []string{"localhost"},
+		OutDir: filepath.Join(dir, "tls"),
+		Days:   7,
+		Owner:  "",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(res.KeyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Mode().Perm() != 0o600 {
+		t.Fatalf("key mode %o", st.Mode().Perm())
+	}
 }
 
 func TestInitInternalCAWithClientCert(t *testing.T) {

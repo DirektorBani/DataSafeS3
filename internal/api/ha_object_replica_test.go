@@ -223,6 +223,13 @@ func TestInternalAddrDefaultsWhenHAEnabled(t *testing.T) {
 	if got := InternalAddr(); got != ":9101" {
 		t.Fatalf("explicit value wins, got %q", got)
 	}
+	t.Setenv("STORAGE_INTERNAL_ADDR", "")
+	t.Setenv("STORAGE_HA_ENABLED", "")
+	t.Setenv("STORAGE_OBJECT_BACKEND", "erasure")
+	t.Setenv("STORAGE_ERASURE_PEERS", "n1=http://storage-1:9002")
+	if got := InternalAddr(); got != DefaultInternalAddr {
+		t.Fatalf("erasure peers: want %q, got %q", DefaultInternalAddr, got)
+	}
 }
 
 func TestIsHAObjectRead(t *testing.T) {

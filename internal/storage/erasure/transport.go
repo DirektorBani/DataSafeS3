@@ -5,8 +5,10 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,6 +16,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+)
+
+const (
+	peerDialTimeout           = 1 * time.Second
+	peerTLSHandshakeTimeout   = 2 * time.Second
+	peerResponseHeaderTimeout = 2 * time.Second
+	peerRequestTimeout        = 15 * time.Second
+	peerFailureTTL            = 2 * time.Second
 )
 
 const (
@@ -36,25 +46,33 @@ type hybridTransport struct {
 	token     string
 	client    *http.Client
 	offline   map[string]bool
+	failUntil map[string]time.Time
 	mu        sync.RWMutex
 }
 
 func newHybridTransport(localNode, token string, tlsCfg *tls.Config) *hybridTransport {
 	tr := &http.Transport{
-		Proxy:               http.ProxyFromEnvironment,
-		TLSClientConfig:     tlsCfg,
-		MaxIdleConns:        32,
-		IdleConnTimeout:     30 * time.Second,
-		TLSHandshakeTimeout: 5 * time.Second,
+		Proxy: http.ProxyFromEnvironment,
+		DialContext: (&net.Dialer{
+			Timeout:   peerDialTimeout,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		TLSClientConfig:       tlsCfg,
+		MaxIdleConns:          32,
+		IdleConnTimeout:       30 * time.Second,
+		TLSHandshakeTimeout:   peerTLSHandshakeTimeout,
+		ResponseHeaderTimeout: peerResponseHeaderTimeout,
+		ExpectContinueTimeout: 1 * time.Second,
 	}
 	return &hybridTransport{
 		localNode: localNode,
 		token:     token,
 		client: &http.Client{
-			Timeout:   15 * time.Second,
+			Timeout:   peerRequestTimeout,
 			Transport: tr,
 		},
-		offline: map[string]bool{},
+		offline:   map[string]bool{},
+		failUntil: map[string]time.Time{},
 	}
 }
 
@@ -63,15 +81,70 @@ func (t *hybridTransport) setOffline(driveID string, offline bool) {
 	defer t.mu.Unlock()
 	if offline {
 		t.offline[driveID] = true
-	} else {
-		delete(t.offline, driveID)
+		return
+	}
+	delete(t.offline, driveID)
+	delete(t.failUntil, driveID)
+}
+
+func (t *hybridTransport) clearFailures() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.failUntil = map[string]time.Time{}
+}
+
+func cacheablePeerFailure(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "connection refused") ||
+		strings.Contains(msg, "i/o timeout") ||
+		strings.Contains(msg, "Client.Timeout") ||
+		strings.Contains(msg, "no such host") ||
+		strings.Contains(msg, "network is unreachable")
+}
+
+func (t *hybridTransport) noteResult(d Drive, err error) {
+	if err == nil {
+		t.mu.Lock()
+		delete(t.failUntil, d.ID)
+		delete(t.failUntil, d.NodeID)
+		t.mu.Unlock()
+		return
+	}
+	if !cacheablePeerFailure(err) {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	until := time.Now().Add(peerFailureTTL)
+	if d.ID != "" {
+		t.failUntil[d.ID] = until
+	}
+	if d.NodeID != "" {
+		t.failUntil[d.NodeID] = until
 	}
 }
 
 func (t *hybridTransport) isOffline(d Drive) bool {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
-	return t.offline[d.ID] || t.offline[d.NodeID]
+	if t.offline[d.ID] || t.offline[d.NodeID] {
+		return true
+	}
+	now := time.Now()
+	if until, ok := t.failUntil[d.ID]; ok && now.Before(until) {
+		return true
+	}
+	if until, ok := t.failUntil[d.NodeID]; ok && now.Before(until) {
+		return true
+	}
+	return false
 }
 
 func (t *hybridTransport) isLocal(d Drive) bool {
@@ -147,12 +220,16 @@ func (t *hybridTransport) Ping(ctx context.Context, d Drive) error {
 	t.auth(req)
 	resp, err := t.client.Do(req)
 	if err != nil {
+		t.noteResult(d, err)
 		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("erasure: ping %s: HTTP %d", d.ID, resp.StatusCode)
+		err := fmt.Errorf("erasure: ping %s: HTTP %d", d.ID, resp.StatusCode)
+		t.noteResult(d, err)
+		return err
 	}
+	t.noteResult(d, nil)
 	return nil
 }
 
@@ -185,13 +262,17 @@ func (t *hybridTransport) remote(ctx context.Context, method string, d Drive, re
 	}
 	resp, err := t.client.Do(req)
 	if err != nil {
+		t.noteResult(d, err)
 		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("erasure: %s %s: HTTP %d %s", method, d.ID, resp.StatusCode, bytes.TrimSpace(b))
+		err := fmt.Errorf("erasure: %s %s: HTTP %d %s", method, d.ID, resp.StatusCode, bytes.TrimSpace(b))
+		t.noteResult(d, err)
+		return err
 	}
+	t.noteResult(d, nil)
 	return nil
 }
 
@@ -204,16 +285,22 @@ func (t *hybridTransport) remoteGet(ctx context.Context, d Drive, rel string) ([
 	t.auth(req)
 	resp, err := t.client.Do(req)
 	if err != nil {
+		t.noteResult(d, err)
 		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
+		t.noteResult(d, nil)
 		return nil, os.ErrNotExist
 	}
 	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("erasure: GET %s: HTTP %d", d.ID, resp.StatusCode)
+		err := fmt.Errorf("erasure: GET %s: HTTP %d", d.ID, resp.StatusCode)
+		t.noteResult(d, err)
+		return nil, err
 	}
-	return io.ReadAll(resp.Body)
+	data, err := io.ReadAll(resp.Body)
+	t.noteResult(d, err)
+	return data, err
 }
 
 func (t *hybridTransport) remoteList(ctx context.Context, d Drive) ([]string, error) {
@@ -225,12 +312,16 @@ func (t *hybridTransport) remoteList(ctx context.Context, d Drive) ([]string, er
 	t.auth(req)
 	resp, err := t.client.Do(req)
 	if err != nil {
+		t.noteResult(d, err)
 		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("erasure: list %s: HTTP %d", d.ID, resp.StatusCode)
+		err := fmt.Errorf("erasure: list %s: HTTP %d", d.ID, resp.StatusCode)
+		t.noteResult(d, err)
+		return nil, err
 	}
+	t.noteResult(d, nil)
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, err

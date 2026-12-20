@@ -31,6 +31,8 @@ curl --cacert /var/lib/datasafes3/cluster-certs/ca.pem https://s3.example.com:90
 
 `storage-cli tls init --mode pem --cert fullchain.pem --key privkey.pem --hosts s3.example.com` checks the pair, key permissions (`0600`), validity dates, and SANs, then prints a verification checklist.
 
+The official container starts as root and then drops to UID `65532`. Private keys stay `0600`, so they must be owned by `65532:65532`. `storage-cli tls init --owner 65532:65532` writes that ownership. If the files are already on a writable mount, `docker-entrypoint.sh` repairs ownership before `su-exec`. A read-only mount that UID `65532` cannot read fails with an explicit error.
+
 ## Environment
 
 | Variable | Default | Meaning |

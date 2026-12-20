@@ -13,7 +13,8 @@ x-erasure-env: &erasure-env
   STORAGE_ERASURE_HEAL_INTERVAL: ${STORAGE_ERASURE_HEAL_INTERVAL:-1m}
   STORAGE_ERASURE_PEER_TOKEN: ${STORAGE_ERASURE_PEER_TOKEN:-erasure-peer-token}
   STORAGE_ERASURE_DATA_PATHS: n1:/data/erasure,n2:/data/erasure,n3:/data/erasure,n4:/data/erasure,n5:/data/erasure,n6:/data/erasure
-  STORAGE_ERASURE_PEERS: n1=http://storage-1:9000,n2=http://storage-2:9000,n3=http://storage-3:9000,n4=http://storage-4:9000,n5=http://storage-5:9000,n6=http://storage-6:9000
+  STORAGE_INTERNAL_ADDR: ":9002"
+  STORAGE_ERASURE_PEERS: n1=http://storage-1:9002,n2=http://storage-2:9002,n3=http://storage-3:9002,n4=http://storage-4:9002,n5=http://storage-5:9002,n6=http://storage-6:9002
   STORAGE_METADATA_BACKEND: postgres
   STORAGE_POSTGRES_HOST: postgres
   STORAGE_POSTGRES_PORT: "5432"
