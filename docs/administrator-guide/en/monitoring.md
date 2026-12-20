@@ -27,7 +27,7 @@ Per-node UP/DOWN table and erasure heal: **DataSafeS3 Cluster Status** (`datasaf
 - Storage bytes, bucket/object counts
 - S3 read/write operations
 - Cluster node health (`datasafe_cluster_node_up`, overall status)
-- Replication queue depth
+- Replication queue depth and live RPO (`datasafe_replication_rpo_seconds`)
 - Host CPU, memory, disk (Linux)
 
 ## Console

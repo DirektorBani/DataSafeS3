@@ -6,6 +6,18 @@
     "pending": "Pending tasks",
     "lag": "Lag"
   },
+  "rpo": {
+    "title": "Real-time RPO",
+    "current": "Current RPO",
+    "ok": "Within RPO",
+    "warning": "Approaching RPO",
+    "breached": "RPO breached",
+    "pendingBytes": "Pending bytes",
+    "failed": "Failed objects",
+    "perBucket": "Per bucket / site",
+    "objects": "objects",
+    "seconds": "s"
+  },
   "peers": {
     "title": "Peers",
     "empty": "No peers registered."

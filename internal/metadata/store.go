@@ -83,6 +83,7 @@ type ObjectRecord struct {
 	// IntegrityStatus is ok, repaired, corrupted, or quarantined.
 	IntegrityStatus    string     `json:"integrity_status,omitempty"`
 	IntegrityCheckedAt *time.Time `json:"integrity_checked_at,omitempty"`
+	ReplicationStatus  string     `json:"replication_status,omitempty"`
 }
 
 // ObjectEncryption is the wrapped-DEK record stored with an object or version.

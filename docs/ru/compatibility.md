@@ -42,7 +42,9 @@ DataSafeS3 говорит на HTTP API S3, которым пользуются 
 | Жизненный цикл | да. Фильтры по префиксу, метке, `And` и размеру; истечение текущих и нетекущих версий (`NewerNoncurrentVersions`); `ExpiredObjectDeleteMarker`; `AbortIncompleteMultipartUpload`; переход текущих и нетекущих версий между Hot/`STANDARD`, Warm/`STANDARD_IA` и Cold/`GLACIER` |
 | Конфигурация уведомлений бакета | сохраняется и доставляется через очередь, когда приёмник настроен |
 | Хвостовые контрольные суммы aws-chunked (CRC32, CRC32C, SHA-1, SHA-256, CRC64NVME) | да |
-| ACL объекта и бакета, сайт S3, API CORS, select, restore, API конфигурации репликации и инвентаризации, accelerate, requester pays, object lambda | нет |
+| Put/Get/Delete конфигурации репликации бакета (`?replication`) | да. XML переводится на site, trusted cluster, gateway или локальный бакет назначения |
+| `x-amz-replication-status` у HeadObject и GetObject | да (`PENDING`, `COMPLETED`, `FAILED`, `REPLICA`) |
+| ACL объекта и бакета, сайт S3, API CORS, select, restore, API инвентаризации, accelerate, requester pays, object lambda | нет |
 | Виртуальный хост бакета (`bucket.host`) | нет. Нужен path-style (`addressing_style = path`) |
 | Потоковая загрузка AWS chunked | да, разбирается до записи |
 

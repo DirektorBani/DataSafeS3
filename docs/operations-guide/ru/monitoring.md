@@ -97,6 +97,8 @@
 | Диск > 85% | node filesystem / `datasafe_host_disk_used_percent` |
 | Очередь Gateway | `datasafe_replication_queue_depth` |
 | Lag site replication | `datasafe_site_replication_lag_seconds` |
+| RPO репликации | `datasafe_replication_rpo_seconds` |
+| Ошибки репликации | `datasafe_replication_failed_objects` |
 | Очередь site replication | `datasafe_site_replication_queue_depth` |
 | Degraded erasure | `datasafe_erasure_degraded_shard_sets` |
 | Нода offline | `datasafe_cluster_nodes_offline > 0` или `datasafe_cluster_node_up == 0` |
@@ -113,6 +115,10 @@
 | `datasafe_erasure_heal_bytes_total` | Объём восстановлен heal worker |
 | `datasafe_site_replication_lag_seconds` | Задержка site replication |
 | `datasafe_site_replication_queue_depth` | Очередь site replication |
+| `datasafe_replication_rpo_seconds{bucket,site,engine}` | Текущее отставание как живой RPO |
+| `datasafe_replication_pending_objects{bucket,site,engine}` | Ожидающие объекты |
+| `datasafe_replication_pending_bytes{bucket,site,engine}` | Ожидающие байты |
+| `datasafe_replication_failed_objects{bucket,site,engine}` | Объекты с ошибкой репликации |
 | `datasafe_postgres_replication_lag_seconds` | Lag Postgres (backend postgres) |
 
 На **источнике** site replication: `STORAGE_SITE_REPLICATION_ENABLED=true`.

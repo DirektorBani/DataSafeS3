@@ -101,6 +101,15 @@ HTTP standby HA остаётся **19011** и **19013**. Профиль NATS в 
 1. Promote Postgres на Site B (отдельный деплой).
 2. DNS/Ingress на Site B.
 3. Проверить GET объекта и `GET /api/v1/site-replication/status`.
+4. Сверить бакеты, устранить расхождения и выполнить fail-back, когда исходная площадка снова здорова:
+
+```bash
+storage-cli replication diff --source prod --target prod-dr
+storage-cli replication repair --source prod --target prod-dr --apply-deletes
+storage-cli replication failback --source prod --target prod-dr --reverse-rules
+```
+
+Admin API: `POST /api/v1/replication/diff`, `POST /api/v1/replication/repair`, `POST /api/v1/replication/failback`. RPO в реальном времени: `GET /api/v1/replication/rpo`.
 
 Ежеквартальный DR drill: восстановление в изолированное окружение, `bash scripts/ha/run-promote-drill.sh` или `scripts\ha\test-ha-cluster.ps1`, затем `summary.md` из пакета.
 

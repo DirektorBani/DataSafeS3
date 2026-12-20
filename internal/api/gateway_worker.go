@@ -19,6 +19,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
 
 const (
@@ -50,8 +51,22 @@ func (s *Server) enqueueObjectReplication(event, bucket, key string) {
 	if err != nil || len(rules) == 0 {
 		return
 	}
+	if s.objectReplicationStatus(logicalBucket, key) == metadata.ReplicationStatusReplica {
+		return
+	}
+	tags := s.objectTags(logicalBucket, key)
 	now := time.Now().UTC()
+	queued := false
 	for _, rule := range rules {
+		if event == metadata.ReplEventDelete && !rule.ReplicateDeletes() {
+			continue
+		}
+		if event != metadata.ReplEventDelete && !rule.Filter().Matches(key, tags) {
+			continue
+		}
+		if event == metadata.ReplEventDelete && rule.Prefix != "" && !strings.HasPrefix(key, rule.Prefix) {
+			continue
+		}
 		task := metadata.ReplicationTask{
 			ID:           randomID(),
 			RuleID:       rule.ID,
@@ -63,6 +78,10 @@ func (s *Server) enqueueObjectReplication(event, bucket, key string) {
 			NextAttempt:  now,
 		}
 		_ = s.meta.PutReplicationTask(task)
+		queued = true
+	}
+	if queued {
+		s.markObjectReplicationStatus(logicalBucket, key, metadata.ReplicationStatusPending)
 	}
 }
 
@@ -166,6 +185,7 @@ func (s *Server) processReplicationQueueOnce(ctx context.Context) {
 			task.Error = err.Error()
 			if task.Attempts >= maxRetries {
 				task.Status = metadata.ReplTaskFailed
+				s.markObjectReplicationStatus(task.SourceBucket, task.Key, metadata.ReplicationStatusFailed)
 				_ = s.meta.UpdateGatewayStats(func(st *metadata.GatewayStats) {
 					st.ReplicationErrors++
 				})
@@ -190,6 +210,7 @@ func (s *Server) processReplicationQueueOnce(ctx context.Context) {
 			task.Status = metadata.ReplTaskCompleted
 			task.Bytes = bytes
 			task.Error = ""
+			s.markObjectReplicationStatus(task.SourceBucket, task.Key, metadata.ReplicationStatusCompleted)
 			_ = s.meta.UpdateGatewayStats(func(st *metadata.GatewayStats) {
 				st.BytesReplicated += bytes
 				st.TasksCompletedTotal++
@@ -240,10 +261,7 @@ func (s *Server) replicateDeleteObject(ctx context.Context, client *s3.Client, r
 	if err := s.ensureRemoteBucket(ctx, client, rule.DestBucket, vis); err != nil {
 		return 0, err
 	}
-	_, err := client.DeleteObject(ctx, &s3.DeleteObjectInput{
-		Bucket: aws.String(rule.DestBucket),
-		Key:    aws.String(key),
-	})
+	err := replicaDeleteObject(ctx, client, rule.DestBucket, key)
 	if err != nil && !isS3NotFound(err) {
 		return 0, err
 	}
@@ -281,13 +299,17 @@ func (s *Server) replicatePutObject(ctx context.Context, client *s3.Client, rule
 	if ct == "" {
 		ct = "application/octet-stream"
 	}
-	_, err = client.PutObject(ctx, &s3.PutObjectInput{
+	put := &s3.PutObjectInput{
 		Bucket:        aws.String(rule.DestBucket),
 		Key:           aws.String(key),
 		Body:          bytes.NewReader(body),
 		ContentLength: aws.Int64(int64(len(body))),
 		ContentType:   aws.String(ct),
-	})
+	}
+	if rule.StorageClass != "" {
+		put.StorageClass = types.StorageClass(rule.StorageClass)
+	}
+	err = replicaPutObject(ctx, client, put)
 	if err != nil {
 		return 0, err
 	}

@@ -27,7 +27,7 @@
 - Байты хранилища, число buckets/объектов
 - S3 read/write операции
 - Здоровье нод кластера (`datasafe_cluster_node_up`, overall status)
-- Глубина очереди репликации
+- Глубина очереди репликации и текущий RPO (`datasafe_replication_rpo_seconds`)
 - CPU, память, диск хоста (Linux)
 
 ## Консоль

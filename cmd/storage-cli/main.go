@@ -62,6 +62,10 @@ func main() {
 		if err := runTLS(args[1:]); err != nil {
 			fail(err)
 		}
+	case "replication":
+		if err := runReplication(args[1:]); err != nil {
+			fail(err)
+		}
 	case "ls":
 		if len(args) < 2 {
 			if err := listBuckets(cfg); err != nil {
@@ -158,6 +162,9 @@ Commands:
   audit checkpoint          Emit a signed audit checkpoint
   evidence-pack             Download a signed evidence pack zip
   tls init                  Generate or validate TLS certificates and print a checklist
+  replication diff          Compare source and target buckets
+  replication repair        Copy missing or mismatched objects to the target
+  replication failback      Copy DR-site objects back and optionally reverse rules
 
 Environment:
   DATASAFE_ENDPOINT    Default http://127.0.0.1:9000 (alias: S3FORK_ENDPOINT)
