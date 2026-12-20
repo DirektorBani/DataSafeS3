@@ -1,0 +1,25 @@
+{
+  "title": "Data integrity",
+  "description": "Background bit-rot scrubber status and a manual scan of stored objects.",
+  "statusTitle": "Scrubber status",
+  "statusHint": "The scrubber recomputes SHA-256 and CRC64NVME of stored bytes and compares them with metadata. Auto-heal runs only when a healthy replica or erasure reconstruction is available.",
+  "yes": "Yes",
+  "no": "No",
+  "refresh": "Refresh",
+  "runNow": "Run scrub now",
+  "fields": {
+    "enabled": "Enabled",
+    "running": "Running",
+    "leader": "Leader",
+    "readVerify": "GET read verification (server default)",
+    "autoHeal": "Auto-heal",
+    "lastFinished": "Last finished",
+    "lastObjects": "Objects in last run",
+    "lastCorruptions": "Corruptions in last run",
+    "lastHealed": "Auto-healed in last run",
+    "lastQuarantined": "Quarantined in last run"
+  },
+  "toast": {
+    "runStarted": "Scrub run finished"
+  }
+}

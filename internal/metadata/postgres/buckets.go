@@ -11,14 +11,14 @@ import (
 const bucketSelect = `
 	SELECT COALESCE(storage_key, name), name, owner, COALESCE(owner_id,''), COALESCE(team_id,''), tenant_id, created_at, COALESCE(policy,''), lifecycle_rules, COALESCE(description,''),
 		versioning_enabled, versioning_suspended, object_lock_enabled, retention_days, COALESCE(retention_mode,''), COALESCE(storage_class,''),
-		COALESCE(visibility,''), max_size_bytes, max_objects, tags`
+		COALESCE(visibility,''), max_size_bytes, max_objects, tags, COALESCE(read_verify, FALSE)`
 
 func scanBucketRow(row interface{ Scan(dest ...any) error }) (metadata.BucketRecord, error) {
 	var rec metadata.BucketRecord
 	var lifecycle, tags []byte
 	err := row.Scan(&rec.StorageKey, &rec.Name, &rec.Owner, &rec.OwnerID, &rec.TeamID, &rec.TenantID, &rec.CreatedAt, &rec.Policy, &lifecycle, &rec.Description,
 		&rec.Versioning, &rec.VersioningSuspended, &rec.ObjectLock, &rec.RetentionDays, &rec.RetentionMode, &rec.StorageClass,
-		&rec.Visibility, &rec.MaxSizeBytes, &rec.MaxObjects, &tags)
+		&rec.Visibility, &rec.MaxSizeBytes, &rec.MaxObjects, &tags, &rec.ReadVerify)
 	if err != nil {
 		return rec, err
 	}
@@ -99,11 +99,11 @@ func (s *Store) putBucketQ(ctx context.Context, q pgExec, rec metadata.BucketRec
 	_, err = q.Exec(ctx, `
 		INSERT INTO buckets (storage_key, name, owner, owner_id, team_id, tenant_id, created_at, policy, lifecycle_rules, description,
 			versioning_enabled, versioning_suspended, object_lock_enabled, retention_days, retention_mode, storage_class,
-			visibility, max_size_bytes, max_objects, tags)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+			visibility, max_size_bytes, max_objects, tags, read_verify)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
 		rec.StorageKey, rec.Name, rec.Owner, optionalText(rec.OwnerID), optionalText(rec.TeamID), rec.TenantID, rec.CreatedAt, rec.Policy, lifecycle, rec.Description,
 		rec.Versioning, rec.VersioningSuspended, rec.ObjectLock, rec.RetentionDays, rec.RetentionMode, rec.StorageClass,
-		rec.Visibility, rec.MaxSizeBytes, rec.MaxObjects, tags)
+		rec.Visibility, rec.MaxSizeBytes, rec.MaxObjects, tags, rec.ReadVerify)
 	return err
 }
 
@@ -248,11 +248,11 @@ func (s *Store) UpdateBucket(rec metadata.BucketRecord) error {
 	tag, err := s.pool.Exec(context.Background(), `
 		UPDATE buckets SET owner=$2, owner_id=$3, team_id=$4, tenant_id=$5, policy=$6, lifecycle_rules=$7, description=$8,
 			versioning_enabled=$9, versioning_suspended=$10, object_lock_enabled=$11, retention_days=$12,
-			retention_mode=$13, storage_class=$14, visibility=$15, max_size_bytes=$16, max_objects=$17, tags=$18
+			retention_mode=$13, storage_class=$14, visibility=$15, max_size_bytes=$16, max_objects=$17, tags=$18, read_verify=$19
 		WHERE storage_key=$1`,
 		key, rec.Owner, optionalText(rec.OwnerID), optionalText(rec.TeamID), rec.TenantID, rec.Policy, lifecycle, rec.Description,
 		rec.Versioning, rec.VersioningSuspended, rec.ObjectLock, rec.RetentionDays, rec.RetentionMode, rec.StorageClass,
-		rec.Visibility, rec.MaxSizeBytes, rec.MaxObjects, tags)
+		rec.Visibility, rec.MaxSizeBytes, rec.MaxObjects, tags, rec.ReadVerify)
 	if err != nil {
 		return err
 	}

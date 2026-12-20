@@ -31,6 +31,7 @@ import enNotifications from "@/locales/en/notifications.json";
 import enEncryption from "@/locales/en/encryption.json";
 import enKms from "@/locales/en/kms.json";
 import enMigrate from "@/locales/en/migrate.json";
+import enIntegrity from "@/locales/en/integrity.json";
 import ruCommon from "@/locales/ru/common.json";
 import ruNav from "@/locales/ru/nav.json";
 import ruLogin from "@/locales/ru/login.json";
@@ -62,6 +63,7 @@ import ruNotifications from "@/locales/ru/notifications.json";
 import ruEncryption from "@/locales/ru/encryption.json";
 import ruKms from "@/locales/ru/kms.json";
 import ruMigrate from "@/locales/ru/migrate.json";
+import ruIntegrity from "@/locales/ru/integrity.json";
 import { detectInitialLocale, SUPPORTED_LOCALES } from "./locale";
 
 export {
@@ -107,6 +109,7 @@ const namespaces = [
   "encryption",
   "kms",
   "migrate",
+  "integrity",
 ] as const;
 
 const initialLocale = detectInitialLocale();
@@ -146,6 +149,7 @@ const enResources = {
   encryption: enEncryption,
   kms: enKms,
   migrate: enMigrate,
+  integrity: enIntegrity,
 };
 
 void i18n.use(initReactI18next).init({
@@ -183,6 +187,7 @@ void i18n.use(initReactI18next).init({
       encryption: ruEncryption,
       kms: ruKms,
       migrate: ruMigrate,
+      integrity: ruIntegrity,
     },
   },
   lng: initialLocale,

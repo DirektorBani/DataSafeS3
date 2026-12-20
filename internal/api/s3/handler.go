@@ -1450,6 +1450,8 @@ func mapErr(w http.ResponseWriter, r *http.Request, err error) {
 	case ErrObjectUnavailable:
 		w.Header().Set("Retry-After", "1")
 		writeError(w, r, http.StatusServiceUnavailable, "ServiceUnavailable", ErrObjectUnavailable.Error())
+	case ErrObjectCorrupt:
+		writeError(w, r, http.StatusInternalServerError, "InternalError", ErrObjectCorrupt.Error())
 	case errObjectLockVersioning:
 		writeError(w, r, http.StatusConflict, "InvalidBucketState", errObjectLockVersioning.Error())
 	case metadata.ErrLegalHold:

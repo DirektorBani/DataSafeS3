@@ -100,6 +100,7 @@ Kafka и Vault в установку по умолчанию не входят.
 | Неисправности | [operations-guide/ru/troubleshooting.md](operations-guide/ru/troubleshooting.md) | [operations-guide/en/troubleshooting.md](operations-guide/en/troubleshooting.md) |
 | Самооценка безопасности | [operations-guide/ru/security-self-assessment.md](operations-guide/ru/security-self-assessment.md) | [operations-guide/en/security-self-assessment.md](operations-guide/en/security-self-assessment.md) |
 | Шифрование объектов | [operations-guide/ru/encryption.md](operations-guide/ru/encryption.md) | [operations-guide/en/encryption.md](operations-guide/en/encryption.md) |
+| Целостность данных | [operations-guide/ru/data-integrity.md](operations-guide/ru/data-integrity.md) | [operations-guide/en/data-integrity.md](operations-guide/en/data-integrity.md) |
 | Шифрование полей метаданных | [operations-guide/ru/field-encryption.md](operations-guide/ru/field-encryption.md) | [operations-guide/en/field-encryption.md](operations-guide/en/field-encryption.md) |
 | Vault: подстановка секретов | [operations-guide/ru/secrets-vault.md](operations-guide/ru/secrets-vault.md) | [operations-guide/en/secrets-vault.md](operations-guide/en/secrets-vault.md) |
 | Vault Transit | [operations-guide/ru/kms-vault.md](operations-guide/ru/kms-vault.md) | [operations-guide/en/kms-vault.md](operations-guide/en/kms-vault.md) |

@@ -14,6 +14,7 @@ export const EDITABLE_BUCKET_FIELDS = [
   "max_size_bytes",
   "max_objects",
   "lifecycle_rules",
+  "read_verify",
 ] as const;
 
 export type EditableBucketField = (typeof EDITABLE_BUCKET_FIELDS)[number];
@@ -31,6 +32,7 @@ export type BucketSettingsUpdate = Pick<
   | "max_size_bytes"
   | "max_objects"
   | "lifecycle_rules"
+  | "read_verify"
 >;
 
 const MIXED_SELECT = "__mixed__";
@@ -92,6 +94,8 @@ export function isFieldEmpty(bucket: BucketSettings, field: EditableBucketField)
       return !bucket.max_objects;
     case "lifecycle_rules":
       return (bucket.lifecycle_rules?.length ?? 0) === 0;
+    case "read_verify":
+      return !bucket.read_verify;
     default:
       return true;
   }
@@ -145,6 +149,7 @@ export function draftToUpdateBody(draft: BucketSettings): BucketSettingsUpdate {
     max_size_bytes: draft.max_size_bytes,
     max_objects: draft.max_objects,
     lifecycle_rules: draft.lifecycle_rules,
+    read_verify: draft.read_verify,
   };
 }
 

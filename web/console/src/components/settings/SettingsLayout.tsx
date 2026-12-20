@@ -14,9 +14,11 @@ export function SettingsLayout() {
         ? "events"
         : pathname.includes("/kms")
           ? "kms"
-          : pathname.includes("/migrate")
-            ? "migrate"
-            : "buckets";
+      : pathname.includes("/migrate")
+        ? "migrate"
+        : pathname.includes("/integrity")
+          ? "integrity"
+          : "buckets";
 
   return (
     <div className="space-y-4">
@@ -33,6 +35,8 @@ export function SettingsLayout() {
             navigate("/admin/settings/kms");
           } else if (value === "migrate") {
             navigate("/admin/settings/migrate");
+          } else if (value === "integrity") {
+            navigate("/admin/settings/integrity");
           } else {
             navigate("/admin/settings/buckets");
           }
@@ -48,6 +52,9 @@ export function SettingsLayout() {
           </TabsTrigger>
           <TabsTrigger value="migrate" data-testid="settings-tab-migrate">
             {t("tabs.migrate")}
+          </TabsTrigger>
+          <TabsTrigger value="integrity" data-testid="settings-tab-integrity">
+            {t("tabs.integrity")}
           </TabsTrigger>
         </TabsList>
       </Tabs>

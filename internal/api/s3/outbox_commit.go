@@ -9,6 +9,7 @@ import (
 )
 
 func (s *Service) commitObjectRecord(rec metadata.ObjectRecord, versioned bool, evs []events.OutboxRecord) (int, error) {
+	s.fillStoredChecksums(&rec)
 	if len(evs) == 0 {
 		if versioned {
 			return 0, s.Meta.PutObjectVersioned(rec)

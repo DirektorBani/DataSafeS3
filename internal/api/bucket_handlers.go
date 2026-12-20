@@ -487,5 +487,6 @@ func (s *Server) handleGetBucketSettingsJSON(w http.ResponseWriter, r *http.Requ
 		"max_objects":          rec.MaxObjects,
 		"lifecycle_rules":      rec.LifecycleRules,
 		"tags":                 rec.Tags,
+		"read_verify":          rec.ReadVerify,
 	})
 }

@@ -2,6 +2,12 @@
 
 All notable changes to DataSafeS3 are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Data integrity (v2.0.0 Feature 2).** PUT records SHA-256 and CRC64NVME of stored bytes. A rate-limited background scrubber recomputes those checksums (ETag/MD5 for objects written before this change). Optional GET verification is a server or bucket setting. After a mismatch the server tries erasure reconstruction or an HA peer copy; a single filesystem copy is marked quarantined. Admin API, `storage-cli scrub`, Console (**Settings → Integrity**, bucket verify), `datasafe_scrub_*` metrics, Grafana panels, and HMAC-signed bucket verification reports. Details: [docs/operations-guide/en/data-integrity.md](docs/operations-guide/en/data-integrity.md).
+
 ## [1.7.2] - 2026-10-31
 
 A maintenance release. The GitVerse release page now carries the `.deb` and `.rpm` packages (1.7.1 had only their checksums).

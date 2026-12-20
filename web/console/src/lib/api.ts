@@ -216,6 +216,46 @@ export type BucketSettings = {
   max_objects: number;
   lifecycle_rules: LifecycleRule[];
   tags?: Record<string, string>;
+  read_verify?: boolean;
+};
+
+export type ScrubStatus = {
+  running: boolean;
+  enabled: boolean;
+  leader: boolean;
+  read_verify: boolean;
+  auto_heal: boolean;
+  interval?: string;
+  bytes_per_sec?: number;
+  last_started_at?: string;
+  last_finished_at?: string;
+  last_duration_ms?: number;
+  last_objects?: number;
+  last_bytes?: number;
+  last_corruptions?: number;
+  last_healed?: number;
+  last_quarantined?: number;
+  last_error?: string;
+  current_bucket?: string;
+};
+
+export type SignedVerificationReport = {
+  manifest: {
+    version: number;
+    bucket: string;
+    generated_at: string;
+    summary: {
+      objects: number;
+      ok: number;
+      repaired: number;
+      corrupt: number;
+      quarantined: number;
+      missing: number;
+      bytes: number;
+    };
+  };
+  signature: string;
+  key_id: string;
 };
 
 export const QUOTA_PRESETS = [
@@ -1142,6 +1182,41 @@ export const api = {
 
   getBucketSettings: (bucket: string) =>
     fetchJSON<BucketSettings>(`/buckets/${encodeURIComponent(bucket)}/settings`),
+
+  scrubStatus: () => fetchJSON<ScrubStatus>("/scrub/status"),
+  scrubRun: (bucket?: string) =>
+    fetchJSON<ScrubStatus>("/scrub/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(bucket ? { bucket } : {}),
+    }),
+  verifyBucket: (bucket: string) =>
+    fetchJSON<SignedVerificationReport>(`/buckets/${encodeURIComponent(bucket)}/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }),
+  downloadVerifyReport: async (bucket: string) => {
+    const token = getToken();
+    const headers = new Headers();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    headers.set("X-DataSafe-Channel", "console");
+    const res = await fetch(
+      `${API_BASE}/buckets/${encodeURIComponent(bucket)}/verify/report?download=1`,
+      { headers },
+    );
+    if (!res.ok) {
+      const { message } = await readAPIError(res);
+      throw new ApiError(message, res.status);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${bucket}-verification.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
 
   createFolder: (bucket: string, name: string) =>
     fetchJSON<{ object: ObjectRow }>(`/buckets/${encodeURIComponent(bucket)}/folders`, {

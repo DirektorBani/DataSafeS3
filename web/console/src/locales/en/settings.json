@@ -5,7 +5,8 @@
     "security": "Security posture",
     "events": "Event delivery",
     "kms": "Vault (KMS)",
-    "migrate": "Migrate"
+    "migrate": "Migrate",
+    "integrity": "Integrity"
   },
   "buckets": {
     "confirmDiscard": "Discard unsaved changes?",
@@ -102,7 +103,9 @@
     "quotasTitle": "Quotas",
     "quotasDescription": "0 = unlimited",
     "maxSize": "Max size (bytes)",
-    "maxObjects": "Max objects"
+    "maxObjects": "Max objects",
+    "readVerify": "Verify checksums on GET",
+    "readVerifyHint": "When enabled, GET recomputes stored-byte checksums and refuses a corrupt object after auto-heal fails."
   },
   "events": {
     "title": "Event delivery",

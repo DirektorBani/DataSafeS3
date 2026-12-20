@@ -424,6 +424,7 @@ export function BucketDetailPage() {
         max_size_bytes: settingsDraft.max_size_bytes,
         max_objects: settingsDraft.max_objects,
         lifecycle_rules: settingsDraft.lifecycle_rules,
+        read_verify: settingsDraft.read_verify,
       });
     },
     onSuccess: () => {
@@ -882,6 +883,49 @@ export function BucketDetailPage() {
         <TabsContent value="settings">
           <div className="space-y-4">
             <EncryptionCard bucket={bucket} />
+            {isAdmin && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">{t("bucketDetail:integrity.title")}</CardTitle>
+                  <CardDescription>{t("bucketDetail:integrity.description")}</CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    onClick={async () => {
+                      try {
+                        const report = await api.verifyBucket(bucket);
+                        toast.success(
+                          t("bucketDetail:integrity.verified", {
+                            ok: report.manifest.summary.ok,
+                            corrupt: report.manifest.summary.corrupt,
+                            repaired: report.manifest.summary.repaired,
+                          }),
+                        );
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : t("bucketDetail:integrity.verifyFailed"));
+                      }
+                    }}
+                  >
+                    {t("bucketDetail:integrity.verify")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        await api.downloadVerifyReport(bucket);
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : t("bucketDetail:integrity.downloadFailed"));
+                      }
+                    }}
+                  >
+                    <Download className="h-4 w-4" />
+                    {t("bucketDetail:integrity.download")}
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
           {settingsDraft && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
