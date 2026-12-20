@@ -25,6 +25,8 @@ Run DataSafeS3 in production: backup, upgrades, scaling, and incident response.
 | Data integrity (scrubber, GET verify, signed reports) | [data-integrity.md](data-integrity.md) |
 | Vault secrets injection | [secrets-vault.md](secrets-vault.md) |
 | Vault Transit (object keys) | [kms-vault.md](kms-vault.md) |
+| Native TLS and mTLS | [tls.md](tls.md) |
+| GOST-TLS proxy profile | [gost-tls.md](gost-tls.md) |
 | Troubleshooting | [troubleshooting.md](troubleshooting.md) |
 
 Helm: [current chart](../../../deploy/helm/datasafes3/README.md) · [earlier chart](../../../deploy/helm/datasafe/README.md) · [Kubernetes](../../kubernetes.md)

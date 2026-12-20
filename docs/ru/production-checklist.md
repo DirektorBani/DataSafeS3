@@ -6,10 +6,12 @@ English: [production-checklist.md](../production-checklist.md).
 
 ## TLS
 
-- Поставьте Caddy, другой обратный прокси или Ingress чарта перед консолью и S3 API.
-- Профиль `tls` production Compose читает `fullchain.pem` и `privkey.pem` из `deploy/compose/production/certs`.
+- Для production TLS обязателен. Завершайте его на `storage-server` ([operations-guide/ru/tls.md](../operations-guide/ru/tls.md)) или оставьте Caddy, другой прокси или Ingress чарта.
+- `storage-cli tls init` записывает или проверяет PEM и печатает чеклист. Файлы сертификата перечитываются при изменении или `SIGHUP`, слушатель не закрывается.
+- Профиль `tls` production Compose по-прежнему читает `fullchain.pem` и `privkey.pem` из `deploy/compose/production/certs`, если публичная точка — Caddy.
 - `values-production.yaml` чарта включает TLS Ingress. Secret сертификата создаёте вы.
-- Клиентам S3 нужен сертификат прокси, иначе проверка TLS не пройдёт. Адресация остаётся path-style.
+- Наборы GOST требуют внешний профиль `deploy/gost-tls`. Встроенный TLS Go — только RSA/ECDSA. См. [operations-guide/ru/gost-tls.md](../operations-guide/ru/gost-tls.md).
+- Клиентам S3 нужен сертификат той точки, где завершается TLS. Адресация остаётся path-style.
 
 ## Учётные данные
 

@@ -528,6 +528,7 @@ func recordsFromActivity(in []metadata.ActivityRecord) []audit.Record {
 		out[i] = audit.Record{
 			ID: rec.ID, Seq: rec.Seq, Timestamp: rec.Timestamp, User: rec.User, Action: rec.Action,
 			ResourceType: rec.ResourceType, ResourceName: rec.ResourceName, IPAddress: rec.IPAddress,
+			ClientCertCN: rec.ClientCertCN, ClientCertSAN: rec.ClientCertSAN,
 			PrevHash: rec.PrevHash, Hash: rec.Hash,
 		}
 	}

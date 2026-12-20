@@ -108,6 +108,6 @@ React + TypeScript SPA. **По умолчанию** Compose копирует pro
 ## Deployment notes
 
 - **Single-node по умолчанию** — см. таблицу выше; multi-AZ HA не предполагается без [масштабирования](../../operations-guide/ru/scaling.md)
-- No TLS in storage-server; terminate at Caddy or external LB
-- Path-style addressing required (`--endpoint-url http://host:9000`)
+- Встроенный TLS/mTLS на storage-server (`STORAGE_TLS_*`, hot-reload, ACME, внутренний CA) или терминация на Caddy / Ingress. Наборы GOST — внешний профиль `deploy/gost-tls`.
+- Path-style addressing required (`--endpoint-url https://host:9000`, если включён встроенный TLS)
 - Смените `STORAGE_JWT_SECRET`, `STORAGE_SECRET_KEY` и пароль admin перед production; `STORAGE_STRICT_SECRETS=true` — отказ при дефолтах

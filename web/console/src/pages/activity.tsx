@@ -173,6 +173,11 @@ export function ActivityPage() {
       ),
     },
     { accessorKey: "ip_address", header: t("activity:columns.ip") },
+    {
+      accessorKey: "client_cert_cn",
+      header: t("activity:columns.clientCert"),
+      cell: ({ row }) => row.original.client_cert_cn || "—",
+    },
   ], [t, i18n.language]);
 
   const total = activity.data?.total ?? 0;

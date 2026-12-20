@@ -44,6 +44,21 @@
     "recommendations": {
       "rotate": "Смените перечисленные переменные и перезапустите storage-server.",
       "strict": "Задайте STORAGE_STRICT_SECRETS=true для отказа старта при небезопасных дефолтах."
+    },
+    "tls": {
+      "title": "Терминация TLS",
+      "enabled": "На storage-server включён встроенный TLS.",
+      "disabled": "Встроенный TLS выключен. Завершайте TLS на обратном прокси или выполните storage-cli tls init.",
+      "mode": "Режим",
+      "minVersion": "Минимальная версия",
+      "clientAuth": "Клиентский mTLS",
+      "subject": "Субъект сертификата",
+      "notAfter": "Истекает",
+      "hotReload": "Горячая перезагрузка сертификата активна (изменение файла или SIGHUP).",
+      "consoleTls": "Слушатель консоли и admin API тоже завершает TLS.",
+      "native": "Встроенный TLS Go использует сертификаты RSA/ECDSA (TLS 1.2/1.3).",
+      "gost": "Наборы GOST требуют внешний профиль прокси GOST-TLS.",
+      "reloadError": "Ошибка перезагрузки"
     }
   },
   "system": {

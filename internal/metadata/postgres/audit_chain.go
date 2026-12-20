@@ -41,22 +41,24 @@ func (s *Store) AppendActivity(rec metadata.ActivityRecord) error {
 		}
 	}
 	chain := audit.Record{
-		ID:           rec.ID,
-		Seq:          headSeq + 1,
-		Timestamp:    rec.Timestamp,
-		User:         rec.User,
-		Action:       rec.Action,
-		ResourceType: rec.ResourceType,
-		ResourceName: rec.ResourceName,
-		IPAddress:    rec.IPAddress,
+		ID:            rec.ID,
+		Seq:           headSeq + 1,
+		Timestamp:     rec.Timestamp,
+		User:          rec.User,
+		Action:        rec.Action,
+		ResourceType:  rec.ResourceType,
+		ResourceName:  rec.ResourceName,
+		IPAddress:     rec.IPAddress,
+		ClientCertCN:  rec.ClientCertCN,
+		ClientCertSAN: rec.ClientCertSAN,
 	}
 	audit.Seal(&chain, headHash)
 	_, err = tx.Exec(ctx, `
-		INSERT INTO audit_logs (id, ts, username, action, resource_type, resource_name, ip_address, seq, prev_hash, hash)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+		INSERT INTO audit_logs (id, ts, username, action, resource_type, resource_name, ip_address, client_cert_cn, client_cert_san, seq, prev_hash, hash)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 		ON CONFLICT (id) DO NOTHING`,
 		rec.ID, rec.Timestamp, rec.User, rec.Action, rec.ResourceType, rec.ResourceName, rec.IPAddress,
-		chain.Seq, chain.PrevHash, chain.Hash)
+		rec.ClientCertCN, rec.ClientCertSAN, chain.Seq, chain.PrevHash, chain.Hash)
 	if err != nil {
 		return err
 	}
@@ -81,7 +83,7 @@ func (s *Store) ListActivity(f metadata.ActivityFilter) (metadata.ActivityListRe
 	case "30d":
 		since = time.Now().UTC().Add(-30 * 24 * time.Hour)
 	}
-	q := `SELECT id, COALESCE(seq,0), ts, COALESCE(username,''), action, COALESCE(resource_type,''), COALESCE(resource_name,''), COALESCE(ip_address,''), COALESCE(prev_hash,''), COALESCE(hash,'')
+	q := `SELECT id, COALESCE(seq,0), ts, COALESCE(username,''), action, COALESCE(resource_type,''), COALESCE(resource_name,''), COALESCE(ip_address,''), COALESCE(client_cert_cn,''), COALESCE(client_cert_san,''), COALESCE(prev_hash,''), COALESCE(hash,'')
 		FROM audit_logs WHERE 1=1`
 	var args []any
 	n := 1
@@ -126,7 +128,7 @@ func (s *Store) ListActivity(f metadata.ActivityFilter) (metadata.ActivityListRe
 	var all []metadata.ActivityRecord
 	for rows.Next() {
 		var rec metadata.ActivityRecord
-		if err := rows.Scan(&rec.ID, &rec.Seq, &rec.Timestamp, &rec.User, &rec.Action, &rec.ResourceType, &rec.ResourceName, &rec.IPAddress, &rec.PrevHash, &rec.Hash); err != nil {
+		if err := rows.Scan(&rec.ID, &rec.Seq, &rec.Timestamp, &rec.User, &rec.Action, &rec.ResourceType, &rec.ResourceName, &rec.IPAddress, &rec.ClientCertCN, &rec.ClientCertSAN, &rec.PrevHash, &rec.Hash); err != nil {
 			return metadata.ActivityListResult{}, err
 		}
 		if f.Bucket != "" && rec.ResourceType == "bucket" && rec.ResourceName != f.Bucket {
@@ -136,7 +138,7 @@ func (s *Store) ListActivity(f metadata.ActivityFilter) (metadata.ActivityListRe
 			continue
 		}
 		if f.Search != "" {
-			hay := strings.ToLower(rec.User + " " + rec.Action + " " + rec.ResourceName + " " + rec.ResourceType)
+			hay := strings.ToLower(rec.User + " " + rec.Action + " " + rec.ResourceName + " " + rec.ResourceType + " " + rec.ClientCertCN + " " + rec.ClientCertSAN)
 			if !strings.Contains(hay, strings.ToLower(f.Search)) {
 				continue
 			}
@@ -172,7 +174,7 @@ func (s *Store) PurgeActivityBefore(cutoff time.Time) (int, error) {
 
 func (s *Store) ListActivityChain() ([]metadata.ActivityRecord, error) {
 	rows, err := s.pool.Query(context.Background(), `
-		SELECT id, COALESCE(seq,0), ts, COALESCE(username,''), action, COALESCE(resource_type,''), COALESCE(resource_name,''), COALESCE(ip_address,''), COALESCE(prev_hash,''), COALESCE(hash,'')
+		SELECT id, COALESCE(seq,0), ts, COALESCE(username,''), action, COALESCE(resource_type,''), COALESCE(resource_name,''), COALESCE(ip_address,''), COALESCE(client_cert_cn,''), COALESCE(client_cert_san,''), COALESCE(prev_hash,''), COALESCE(hash,'')
 		FROM audit_logs ORDER BY seq ASC, ts ASC, id ASC`)
 	if err != nil {
 		return nil, err
@@ -181,7 +183,7 @@ func (s *Store) ListActivityChain() ([]metadata.ActivityRecord, error) {
 	var all []metadata.ActivityRecord
 	for rows.Next() {
 		var rec metadata.ActivityRecord
-		if err := rows.Scan(&rec.ID, &rec.Seq, &rec.Timestamp, &rec.User, &rec.Action, &rec.ResourceType, &rec.ResourceName, &rec.IPAddress, &rec.PrevHash, &rec.Hash); err != nil {
+		if err := rows.Scan(&rec.ID, &rec.Seq, &rec.Timestamp, &rec.User, &rec.Action, &rec.ResourceType, &rec.ResourceName, &rec.IPAddress, &rec.ClientCertCN, &rec.ClientCertSAN, &rec.PrevHash, &rec.Hash); err != nil {
 			return nil, err
 		}
 		all = append(all, rec)
@@ -252,7 +254,7 @@ func (s *Store) BackfillActivityChain() error {
 		return nil
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, ts, COALESCE(username,''), action, COALESCE(resource_type,''), COALESCE(resource_name,''), COALESCE(ip_address,'')
+		SELECT id, ts, COALESCE(username,''), action, COALESCE(resource_type,''), COALESCE(resource_name,''), COALESCE(ip_address,''), COALESCE(client_cert_cn,''), COALESCE(client_cert_san,'')
 		FROM audit_logs ORDER BY ts ASC, id ASC`)
 	if err != nil {
 		return err
@@ -261,7 +263,7 @@ func (s *Store) BackfillActivityChain() error {
 	var recs []metadata.ActivityRecord
 	for rows.Next() {
 		var rec metadata.ActivityRecord
-		if err := rows.Scan(&rec.ID, &rec.Timestamp, &rec.User, &rec.Action, &rec.ResourceType, &rec.ResourceName, &rec.IPAddress); err != nil {
+		if err := rows.Scan(&rec.ID, &rec.Timestamp, &rec.User, &rec.Action, &rec.ResourceType, &rec.ResourceName, &rec.IPAddress, &rec.ClientCertCN, &rec.ClientCertSAN); err != nil {
 			return err
 		}
 		recs = append(recs, rec)
@@ -282,14 +284,16 @@ func (s *Store) BackfillActivityChain() error {
 	var lastHash string
 	for i := range recs {
 		chain := audit.Record{
-			ID:           recs[i].ID,
-			Seq:          int64(i + 1),
-			Timestamp:    recs[i].Timestamp.UTC(),
-			User:         recs[i].User,
-			Action:       recs[i].Action,
-			ResourceType: recs[i].ResourceType,
-			ResourceName: recs[i].ResourceName,
-			IPAddress:    recs[i].IPAddress,
+			ID:            recs[i].ID,
+			Seq:           int64(i + 1),
+			Timestamp:     recs[i].Timestamp.UTC(),
+			User:          recs[i].User,
+			Action:        recs[i].Action,
+			ResourceType:  recs[i].ResourceType,
+			ResourceName:  recs[i].ResourceName,
+			IPAddress:     recs[i].IPAddress,
+			ClientCertCN:  recs[i].ClientCertCN,
+			ClientCertSAN: recs[i].ClientCertSAN,
 		}
 		audit.Seal(&chain, prev)
 		if _, err := tx.Exec(ctx, `UPDATE audit_logs SET seq=$1, prev_hash=$2, hash=$3 WHERE id=$4`,

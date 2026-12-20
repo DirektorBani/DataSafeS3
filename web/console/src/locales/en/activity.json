@@ -76,7 +76,8 @@
     "action": "Action",
     "resourceType": "Resource type",
     "resource": "Resource",
-    "ip": "IP"
+    "ip": "IP",
+    "clientCert": "Client cert CN"
   },
   "pagination": "{{total}} events · page {{page}} of {{pages}}"
 }

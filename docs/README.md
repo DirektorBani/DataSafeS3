@@ -59,6 +59,8 @@
 | Пакеты .deb / .rpm | [ru/linux-packages.md](ru/linux-packages.md) | [linux-packages.md](linux-packages.md) |
 | Зеркало GitVerse | [ru/gitverse-mirror.md](ru/gitverse-mirror.md) | тот же файл |
 | Чеклист production | [ru/production-checklist.md](ru/production-checklist.md) | [production-checklist.md](production-checklist.md) |
+| TLS и mTLS | [operations-guide/ru/tls.md](operations-guide/ru/tls.md) | [operations-guide/en/tls.md](operations-guide/en/tls.md) |
+| GOST-TLS прокси | [operations-guide/ru/gost-tls.md](operations-guide/ru/gost-tls.md) | [operations-guide/en/gost-tls.md](operations-guide/en/gost-tls.md) |
 | Локальная разработка | [ru/context/local-dev.md](ru/context/local-dev.md) | [en/context/local-dev.md](en/context/local-dev.md) |
 
 Kafka и Vault в установку по умолчанию не входят.

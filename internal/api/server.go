@@ -34,6 +34,7 @@ import (
 	"github.com/DirektorBani/datasafe/internal/siem"
 	"github.com/DirektorBani/datasafe/internal/storage"
 	"github.com/DirektorBani/datasafe/internal/storage/erasure"
+	"github.com/DirektorBani/datasafe/internal/tlsconfig"
 )
 
 type Config struct {
@@ -50,6 +51,8 @@ type Config struct {
 	FieldEncryption *fieldenc.Service
 	// NodeID overrides STORAGE_NODE_ID for this process. Empty keeps the environment value.
 	NodeID string
+	// TLSStatus returns the native TLS snapshot for GET /settings/security-status.
+	TLSStatus func() tlsconfig.Status
 }
 
 type Server struct {
@@ -498,7 +501,7 @@ func (s *Server) storageStats() (int, int64) {
 }
 
 func (s *Server) Handler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return tlsconfig.AttachIdentity(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		setCORS(w, r)
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -519,7 +522,7 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		s.s3.ServeHTTP(w, r)
-	})
+	}))
 }
 
 func setCORS(w http.ResponseWriter, r *http.Request) {

@@ -63,7 +63,7 @@ func (s *Server) handleExportActivity(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"id", "seq", "timestamp", "user", "action", "resource_type", "resource_name", "ip_address", "prev_hash", "hash"})
+	_ = cw.Write([]string{"id", "seq", "timestamp", "user", "action", "resource_type", "resource_name", "ip_address", "client_cert_cn", "client_cert_san", "prev_hash", "hash"})
 	for _, e := range result.Events {
 		_ = cw.Write([]string{
 			e.ID,
@@ -74,6 +74,8 @@ func (s *Server) handleExportActivity(w http.ResponseWriter, r *http.Request) {
 			e.ResourceType,
 			e.ResourceName,
 			e.IPAddress,
+			e.ClientCertCN,
+			e.ClientCertSAN,
 			e.PrevHash,
 			e.Hash,
 		})

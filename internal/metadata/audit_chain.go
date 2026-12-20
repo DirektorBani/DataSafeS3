@@ -211,14 +211,16 @@ func (s *Store) BackfillActivityChain() error {
 		var last audit.ChainHead
 		for i := range recs {
 			chain := audit.Record{
-				ID:           recs[i].ID,
-				Seq:          int64(i + 1),
-				Timestamp:    recs[i].Timestamp.UTC(),
-				User:         recs[i].User,
-				Action:       recs[i].Action,
-				ResourceType: recs[i].ResourceType,
-				ResourceName: recs[i].ResourceName,
-				IPAddress:    recs[i].IPAddress,
+				ID:            recs[i].ID,
+				Seq:           int64(i + 1),
+				Timestamp:     recs[i].Timestamp.UTC(),
+				User:          recs[i].User,
+				Action:        recs[i].Action,
+				ResourceType:  recs[i].ResourceType,
+				ResourceName:  recs[i].ResourceName,
+				IPAddress:     recs[i].IPAddress,
+				ClientCertCN:  recs[i].ClientCertCN,
+				ClientCertSAN: recs[i].ClientCertSAN,
 			}
 			audit.Seal(&chain, prev)
 			recs[i].Seq = chain.Seq

@@ -76,16 +76,18 @@ const (
 )
 
 type ActivityRecord struct {
-	ID           string    `json:"id"`
-	Seq          int64     `json:"seq,omitempty"`
-	Timestamp    time.Time `json:"timestamp"`
-	User         string    `json:"user"`
-	Action       string    `json:"action"`
-	ResourceType string    `json:"resource_type"`
-	ResourceName string    `json:"resource_name"`
-	IPAddress    string    `json:"ip_address"`
-	PrevHash     string    `json:"prev_hash,omitempty"`
-	Hash         string    `json:"hash,omitempty"`
+	ID            string    `json:"id"`
+	Seq           int64     `json:"seq,omitempty"`
+	Timestamp     time.Time `json:"timestamp"`
+	User          string    `json:"user"`
+	Action        string    `json:"action"`
+	ResourceType  string    `json:"resource_type"`
+	ResourceName  string    `json:"resource_name"`
+	IPAddress     string    `json:"ip_address"`
+	ClientCertCN  string    `json:"client_cert_cn,omitempty"`
+	ClientCertSAN string    `json:"client_cert_san,omitempty"`
+	PrevHash      string    `json:"prev_hash,omitempty"`
+	Hash          string    `json:"hash,omitempty"`
 }
 
 // AuditCheckpoint is a signed snapshot of the activity hash-chain head.
@@ -141,14 +143,16 @@ func appendActivityTx(tx *bolt.Tx, rec ActivityRecord) error {
 		return err
 	}
 	chain := audit.Record{
-		ID:           rec.ID,
-		Seq:          head.Seq + 1,
-		Timestamp:    rec.Timestamp,
-		User:         rec.User,
-		Action:       rec.Action,
-		ResourceType: rec.ResourceType,
-		ResourceName: rec.ResourceName,
-		IPAddress:    rec.IPAddress,
+		ID:            rec.ID,
+		Seq:           head.Seq + 1,
+		Timestamp:     rec.Timestamp,
+		User:          rec.User,
+		Action:        rec.Action,
+		ResourceType:  rec.ResourceType,
+		ResourceName:  rec.ResourceName,
+		IPAddress:     rec.IPAddress,
+		ClientCertCN:  rec.ClientCertCN,
+		ClientCertSAN: rec.ClientCertSAN,
 	}
 	audit.Seal(&chain, head.Hash)
 	rec.Seq = chain.Seq
@@ -213,7 +217,7 @@ func (s *Store) ListActivity(f ActivityFilter) (ActivityListResult, error) {
 			}
 			if f.Search != "" {
 				q := strings.ToLower(f.Search)
-				hay := strings.ToLower(rec.User + " " + rec.Action + " " + rec.ResourceName + " " + rec.ResourceType)
+				hay := strings.ToLower(rec.User + " " + rec.Action + " " + rec.ResourceName + " " + rec.ResourceType + " " + rec.ClientCertCN + " " + rec.ClientCertSAN)
 				if !strings.Contains(hay, q) {
 					continue
 				}

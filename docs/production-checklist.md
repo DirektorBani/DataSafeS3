@@ -4,10 +4,12 @@ Use this before a single-node install is the copy of record. The one-node shape 
 
 ## TLS
 
-- Put Caddy, another reverse proxy, or the chart Ingress in front of the console and the S3 API.
-- The production Compose profile `tls` reads `fullchain.pem` and `privkey.pem` from `deploy/compose/production/certs`.
+- Production default is TLS. Terminate it on `storage-server` ([operations-guide/en/tls.md](operations-guide/en/tls.md)) or keep Caddy, another reverse proxy, or the chart Ingress in front.
+- `storage-cli tls init` writes or validates PEM files and prints a checklist. Certificate files reload on change or `SIGHUP` without dropping the listener.
+- The production Compose profile `tls` still reads `fullchain.pem` and `privkey.pem` from `deploy/compose/production/certs` when Caddy is the public endpoint.
 - The Helm values file `values-production.yaml` turns Ingress TLS on. You create the certificate Secret.
-- S3 clients need the proxy's certificate, or they will fail TLS verification. Path-style URLs stay on.
+- GOST cipher suites need the external proxy profile in `deploy/gost-tls`. Native Go TLS is RSA/ECDSA only. See [operations-guide/en/gost-tls.md](operations-guide/en/gost-tls.md).
+- S3 clients need the certificate that terminates TLS, or they will fail verification. Path-style URLs stay on.
 
 ## Credentials
 

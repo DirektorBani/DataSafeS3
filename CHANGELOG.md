@@ -13,6 +13,10 @@ All notable changes to DataSafeS3 are documented in this file.
 - **Tamper-evident activity log.** Each Activity row is sealed into a SHA-256 hash chain (`seq`, `prev_hash`, `hash`). Appends are serialized on Bolt and Postgres. The server emits signed Ed25519 checkpoint manifests and can copy them into `STORAGE_AUDIT_WORM_BUCKET`. `storage-cli audit verify` checks chain continuity, checkpoint signatures, and detects deletion, insertion, or modification.
 - **Native SIEM sinks.** Syslog RFC 5424 over TCP and TLS (optional mTLS) with `rfc5424`, CEF, and LEEF payloads for MaxPatrol SIEM, KUMA, ELK, and Splunk. Configured by `STORAGE_SIEM_*` and **Settings → Event delivery**. Prometheus: `datasafe_siem_delivered_total`, `datasafe_siem_failed_total`, `datasafe_siem_retries_total`.
 - **Signed evidence pack.** `POST /api/v1/evidence-pack`, the Activity **Evidence pack** button, and `storage-cli evidence-pack` write a zip with the activity chain, checkpoints, inventory snapshot, Object Lock configuration, SBOM reference, and a signed manifest.
+- Native TLS and optional mTLS on the S3 API and the optional console/admin listener: TLS 1.2/1.3, PEM files with hot-reload on file change or `SIGHUP`, internal CA issuance via `internal/cluster/pki`, ACME (Let's Encrypt or a custom directory URL), and client certificate CN/SAN in request logs and audit rows.
+- `storage-cli tls init` generates self-signed or internal-CA certificates, validates provided PEM files, writes TLS environment variables, and prints a verification checklist.
+- GOST-TLS reverse-proxy profile in `deploy/gost-tls` (nginx, stunnel, Compose, Helm overlay) with CryptoPro / Lissi / OpenSSL GOST engine plug-in points. Native Go TLS remains RSA/ECDSA; GOST suites terminate on the external proxy.
+- Console security posture shows TLS status in Russian and English.
 
 ## [1.7.2] - 2026-10-31
 
