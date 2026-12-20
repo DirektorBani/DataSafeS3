@@ -55,7 +55,7 @@ Workflow срабатывает только в `DirektorBani/DataSafeS3` на `
 
 | Job | Что делает |
 | --- | --- |
-| `go` | `gofmt -l`, `go vet ./...`, `go build ./...`, `go test ./...`, `govulncheck ./...`. Go `1.26.10`. |
+| `go` | `gofmt -l`, `go vet ./...`, `go build ./...`, `go test ./...`, `govulncheck ./...`. Go `1.26.12`. |
 | `web` | `npm ci` и `npm run build` в `web/console`, Node 24. |
 | `repo-checks` | версии релиза (`check-release-pins.sh`), пути compose-оверлеев, ссылки на образы, проверка release workflow. |
 | `single-node` | `python3 scripts/single-node-gate.py self-test`. Это проверки порогов и разбора вывода, без Docker. |

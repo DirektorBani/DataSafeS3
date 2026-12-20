@@ -1,6 +1,6 @@
 module github.com/DirektorBani/datasafe // Датасейф — author: Трачук Илья
 
-go 1.26.10
+go 1.26.12
 
 require (
 	github.com/aws/aws-sdk-go-v2 v1.42.0
@@ -33,7 +33,7 @@ require (
 
 require (
 	github.com/Azure/go-ntlmssp v0.1.1 // indirect
-	github.com/andybalholm/brotli v1.1.0 // indirect
+	github.com/andybalholm/brotli v1.2.7 // indirect
 	github.com/antithesishq/antithesis-sdk-go v0.7.2-default-no-op // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.13 // indirect
 	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.18.29 // indirect

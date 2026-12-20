@@ -47,7 +47,7 @@ Release **v1.4.1** bumps the Go toolchain to **1.26.9** and `golang.org/x/text` 
 
 ### v1.7.1 (2026-10-24)
 
-Go toolchain **1.26.10** closes [GO-2026-6809](https://pkg.go.dev/vuln/GO-2026-6809) (`crypto/x509`, traced via `webauthn.FinishLogin`). `golang.org/x/crypto` v0.58.0 and `go-ntlmssp` v0.1.1 close the findings reported against 1.7.0; the web console moves to `zod` 4.x and `react-router-dom` 7.18.x (`npm audit --omit=dev`: 0 findings). Images use Alpine 3.24 and no longer ship the `wget` package. Remaining `npm audit` findings are in development-only tooling (vite/esbuild dev server, Tailwind 3 build chain) and are not part of the shipped bundle. Details: [CHANGELOG](CHANGELOG.md).
+Go toolchain **1.26.12** closes the net/http and mime/multipart advisories reported against 1.26.10, including the PostObject `ParseMultipartForm` path. Go 1.26.10 had closed [GO-2026-6809](https://pkg.go.dev/vuln/GO-2026-6809) (`crypto/x509`, traced via `webauthn.FinishLogin`). `golang.org/x/crypto` v0.58.0 and `go-ntlmssp` v0.1.1 close the findings reported against 1.7.0; the web console moves to `zod` 4.x and `react-router-dom` 7.18.x (`npm audit --omit=dev`: 0 findings). Images use Alpine 3.24 and no longer ship the `wget` package. Remaining `npm audit` findings are in development-only tooling (vite/esbuild dev server, Tailwind 3 build chain) and are not part of the shipped bundle. Details: [CHANGELOG](CHANGELOG.md).
 
 ## Community Edition scope
 

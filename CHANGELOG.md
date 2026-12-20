@@ -4,6 +4,10 @@ All notable changes to DataSafeS3 are documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **Go 1.26.12** (`go.mod`, Dockerfiles, CI). `govulncheck` reports net/http and mime/multipart advisories in Go 1.26.10, including `ParseMultipartForm` on the new PostObject path. `github.com/andybalholm/brotli` is v1.2.7 so Parquet inventory does not pull GO-2026-6888.
+
 ### Added
 
 - **Virtual-hosted-style addressing.** Set `STORAGE_S3_DOMAIN` so `https://bucket.s3.example.com/key` and path-style URLs both work. SigV4 verifies the `Host` header. Presigned virtual-hosted URLs are supported. See [docs/compatibility-datalake.md](docs/compatibility-datalake.md).
