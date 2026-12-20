@@ -15,7 +15,7 @@ docker compose --env-file deploy/compose/production/.env \
 
 Open `http://127.0.0.1:8080`, change the admin password, and finish setup. S3 is `http://127.0.0.1:9000` on the host.
 
-TLS: place `fullchain.pem` and `privkey.pem` in `deploy/compose/production/certs` and add `--profile tls`.
+TLS: place `fullchain.pem` and `privkey.pem` in `deploy/compose/production/certs` and add `--profile tls`. Native TLS on `storage-server` is documented in [docs/operations-guide/en/tls.md](../../../docs/operations-guide/en/tls.md). GOST cipher suites use [deploy/gost-tls](../../gost-tls/README.md).
 
 Default images are `gitverse.ru/direktorbani/datasafe-storage-server:v1.7.0` and `gitverse.ru/direktorbani/datasafe-console:v1.7.0` (GitVerse registry, public). To use a mirror or a locally built image, set `DATASAFE_SERVER_IMAGE` and `DATASAFE_CONSOLE_IMAGE` in `.env`.
 

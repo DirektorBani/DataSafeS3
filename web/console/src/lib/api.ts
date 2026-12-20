@@ -87,6 +87,8 @@ export type ActivityEvent = {
   resource_type: string;
   resource_name: string;
   ip_address: string;
+  client_cert_cn?: string;
+  client_cert_san?: string;
 };
 
 export type UsageSummary = {
@@ -434,10 +436,31 @@ export type LDAPConfig = {
   sync_interval_minutes?: number;
 };
 
+export type TLSStatus = {
+  enabled: boolean;
+  mode: string;
+  min_version?: string;
+  client_auth?: string;
+  cert_file?: string;
+  subject?: string;
+  dns_names?: string[];
+  not_after?: string;
+  hot_reload?: boolean;
+  acme_directory?: string;
+  console_addr?: string;
+  console_tls?: boolean;
+  last_reload?: string;
+  last_reload_ok?: boolean;
+  reload_error?: string;
+  native_go_tls?: boolean;
+  gost_proxy_mode?: boolean;
+};
+
 export type SecurityStatus = {
   weak_secrets: string[];
   doc?: string;
   operator_write_all?: boolean;
+  tls?: TLSStatus;
 };
 
 export type OIDCConfig = {

@@ -1,0 +1,27 @@
+# Example OpenSSL configuration fragment for a GOST engine.
+# Install a GOST provider from CryptoPro, Lissi, or an OpenSSL GOST engine
+# package supplied by that vendor. DataSafeS3 does not ship those libraries.
+
+openssl_conf = openssl_init
+
+[openssl_init]
+engines = engine_section
+
+[engine_section]
+gost = gost_section
+
+[gost_section]
+# CryptoPro / Lissi / OpenSSL GOST engine plug-in point:
+engine_id = gost
+dynamic_path = /usr/lib/engines-3/gost.so
+default_algorithms = ALL
+init = 1
+
+[req]
+distinguished_name = req_distinguished_name
+prompt = no
+default_md = md_gost12_256
+
+[req_distinguished_name]
+CN = s3.example.com
+O = DataSafeS3

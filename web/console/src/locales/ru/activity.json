@@ -68,7 +68,8 @@
     "action": "Действие",
     "resourceType": "Тип ресурса",
     "resource": "Ресурс",
-    "ip": "IP"
+    "ip": "IP",
+    "clientCert": "CN клиентского сертификата"
   },
   "pagination": "{{total}} событий · стр. {{page}} из {{pages}}"
 }

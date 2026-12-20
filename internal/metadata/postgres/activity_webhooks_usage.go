@@ -19,10 +19,10 @@ func (s *Store) AppendActivity(rec metadata.ActivityRecord) error {
 		rec.ID = fmt.Sprintf("%d", rec.Timestamp.UnixNano())
 	}
 	_, err := s.pool.Exec(context.Background(), `
-		INSERT INTO audit_logs (id, ts, username, action, resource_type, resource_name, ip_address)
-		VALUES ($1,$2,$3,$4,$5,$6,$7)
+		INSERT INTO audit_logs (id, ts, username, action, resource_type, resource_name, ip_address, client_cert_cn, client_cert_san)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
 		ON CONFLICT (id) DO NOTHING`,
-		rec.ID, rec.Timestamp, rec.User, rec.Action, rec.ResourceType, rec.ResourceName, rec.IPAddress)
+		rec.ID, rec.Timestamp, rec.User, rec.Action, rec.ResourceType, rec.ResourceName, rec.IPAddress, rec.ClientCertCN, rec.ClientCertSAN)
 	return err
 }
 
@@ -39,7 +39,7 @@ func (s *Store) ListActivity(f metadata.ActivityFilter) (metadata.ActivityListRe
 	case "30d":
 		since = time.Now().UTC().Add(-30 * 24 * time.Hour)
 	}
-	q := `SELECT id, ts, COALESCE(username,''), action, COALESCE(resource_type,''), COALESCE(resource_name,''), COALESCE(ip_address,'')
+	q := `SELECT id, ts, COALESCE(username,''), action, COALESCE(resource_type,''), COALESCE(resource_name,''), COALESCE(ip_address,''), COALESCE(client_cert_cn,''), COALESCE(client_cert_san,'')
 		FROM audit_logs WHERE 1=1`
 	var args []any
 	n := 1
@@ -84,7 +84,7 @@ func (s *Store) ListActivity(f metadata.ActivityFilter) (metadata.ActivityListRe
 	var all []metadata.ActivityRecord
 	for rows.Next() {
 		var rec metadata.ActivityRecord
-		if err := rows.Scan(&rec.ID, &rec.Timestamp, &rec.User, &rec.Action, &rec.ResourceType, &rec.ResourceName, &rec.IPAddress); err != nil {
+		if err := rows.Scan(&rec.ID, &rec.Timestamp, &rec.User, &rec.Action, &rec.ResourceType, &rec.ResourceName, &rec.IPAddress, &rec.ClientCertCN, &rec.ClientCertSAN); err != nil {
 			return metadata.ActivityListResult{}, err
 		}
 		if f.Bucket != "" && rec.ResourceType == "bucket" && rec.ResourceName != f.Bucket {
@@ -94,7 +94,7 @@ func (s *Store) ListActivity(f metadata.ActivityFilter) (metadata.ActivityListRe
 			continue
 		}
 		if f.Search != "" {
-			hay := strings.ToLower(rec.User + " " + rec.Action + " " + rec.ResourceName + " " + rec.ResourceType)
+			hay := strings.ToLower(rec.User + " " + rec.Action + " " + rec.ResourceName + " " + rec.ResourceType + " " + rec.ClientCertCN + " " + rec.ClientCertSAN)
 			if !strings.Contains(hay, strings.ToLower(f.Search)) {
 				continue
 			}

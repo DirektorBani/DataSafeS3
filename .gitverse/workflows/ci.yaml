@@ -39,6 +39,8 @@ jobs:
         run: go build ./...
       - name: go test
         run: go test ./...
+      - name: GOST-TLS profile templates
+        run: go test ./internal/tlsconfig -count=1 -run 'TestGOSTProfileConfigs|TestTLSHandshake|TestHotReload|TestMTLS|TestInit'
       - name: govulncheck
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest

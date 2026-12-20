@@ -24,6 +24,8 @@
 | Шифрование объектов (SSE-S3, SSE-KMS) | [encryption.md](encryption.md) |
 | Vault (инъекция секретов) | [secrets-vault.md](secrets-vault.md) |
 | Vault Transit (ключи объектов) | [kms-vault.md](kms-vault.md) |
+| Встроенный TLS и mTLS | [tls.md](tls.md) |
+| Профиль прокси GOST-TLS | [gost-tls.md](gost-tls.md) |
 | Устранение неполадок | [troubleshooting.md](troubleshooting.md) |
 
 Helm: [текущий чарт](../../../deploy/helm/datasafes3/README.md) · [прежний чарт](../../../deploy/helm/datasafe/README.md) · [Kubernetes](../../ru/kubernetes.md)

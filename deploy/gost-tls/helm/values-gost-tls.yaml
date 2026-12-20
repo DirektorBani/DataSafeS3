@@ -1,0 +1,26 @@
+# Helm overlay: GOST-TLS reverse proxy in front of datasafes3.
+# Native chart Ingress TLS remains standard TLS. This overlay documents a
+# sidecar/proxy profile; the GOST nginx image must be supplied by the operator.
+# DataSafeS3 native listeners stay HTTP inside the cluster network.
+
+gostTLS:
+  enabled: true
+  proxyImage: nginx:1.27-alpine
+  s3Port: 9443
+  consolePort: 8443
+  cipherSuites:
+    - GOST2012-GOST8912-GOST8912
+    - GOST2001-GOST89-GOST89
+    - TLS_GOSTR341112_256_WITH_KUZNYECHIK_CTR_OMAC
+    - TLS_GOSTR341112_256_WITH_MAGMA_CTR_OMAC
+  engines:
+    cryptopro: cryptopro
+    lissi: lissi
+    opensslGost: gost
+
+ingress:
+  enabled: false
+
+storageServer:
+  extraEnv:
+    STORAGE_TRUSTED_PROXIES: "10.0.0.0/8"

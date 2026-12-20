@@ -2,6 +2,15 @@
 
 All notable changes to DataSafeS3 are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Native TLS and optional mTLS on the S3 API and the optional console/admin listener: TLS 1.2/1.3, PEM files with hot-reload on file change or `SIGHUP`, internal CA issuance via `internal/cluster/pki`, ACME (Let's Encrypt or a custom directory URL), and client certificate CN/SAN in request logs and audit rows.
+- `storage-cli tls init` generates self-signed or internal-CA certificates, validates provided PEM files, writes TLS environment variables, and prints a verification checklist.
+- GOST-TLS reverse-proxy profile in `deploy/gost-tls` (nginx, stunnel, Compose, Helm overlay) with CryptoPro / Lissi / OpenSSL GOST engine plug-in points. Native Go TLS remains RSA/ECDSA; GOST suites terminate on the external proxy.
+- Console security posture shows TLS status in Russian and English.
+
 ## [1.7.2] - 2026-10-31
 
 A maintenance release. The GitVerse release page now carries the `.deb` and `.rpm` packages (1.7.1 had only their checksums).

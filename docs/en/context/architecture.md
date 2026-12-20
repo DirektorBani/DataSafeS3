@@ -107,6 +107,6 @@ React + TypeScript SPA. **Default Compose** copies a production build from `gitv
 ## Deployment notes
 
 - **Single-node by default** — see table above; do not assume multi-AZ HA without reading [scaling](../../operations-guide/en/scaling.md)
-- No TLS in storage-server; terminate at Caddy or external LB
-- Path-style addressing required (`--endpoint-url http://host:9000`)
+- Native TLS/mTLS on storage-server (`STORAGE_TLS_*`, hot-reload, ACME, internal CA) or terminate at Caddy / Ingress. GOST suites use the external proxy profile in `deploy/gost-tls`.
+- Path-style addressing required (`--endpoint-url https://host:9000` when native TLS is on)
 - Rotate default `STORAGE_JWT_SECRET`, `STORAGE_SECRET_KEY`, and admin password before production; set `STORAGE_STRICT_SECRETS=true` to fail fast on defaults
