@@ -52,6 +52,7 @@ export function GatewayPage() {
   const [ruleForm, setRuleForm] = useState({ name: "", source_bucket: "", dest_connection_id: "", dest_bucket: "", sync_schedule: "" });
 
   const health = useQuery({ queryKey: ["gateway-health"], queryFn: () => api.gatewayHealth(), refetchInterval: 5000 });
+  const rpo = useQuery({ queryKey: ["replication-rpo"], queryFn: () => api.replicationRPO(), refetchInterval: 3000 });
   const connections = useQuery({ queryKey: ["gateway-connections"], queryFn: async () => (await api.listGatewayConnections()).connections });
   const buckets = useQuery({ queryKey: ["buckets"], queryFn: async () => (await api.listBuckets()).buckets });
   const rules = useQuery({ queryKey: ["replication-rules"], queryFn: async () => (await api.listReplicationRules()).rules });
@@ -323,6 +324,24 @@ export function GatewayPage() {
           {health.isLoading && <p className="text-sm text-muted-foreground">{t("gateway:health.loading")}</p>}
           {health.isError && (
             <p className="text-sm text-destructive">{t("gateway:health.failed")} {(health.error as Error).message}</p>
+          )}
+          {rpo.data && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-base">{t("gateway:rpo.title")}</CardTitle>
+                <Badge variant={rpo.data.breached ? "destructive" : "outline"}>
+                  {rpo.data.breached ? t("gateway:rpo.breached") : t("gateway:rpo.ok")}
+                </Badge>
+              </CardHeader>
+              <CardContent className="text-sm space-y-1">
+                <p>
+                  {t("gateway:rpo.current")}: {(rpo.data.lag_seconds ?? 0).toFixed(1)}{t("gateway:rpo.seconds")} / {(rpo.data.rpo_seconds ?? 900).toFixed(0)}{t("gateway:rpo.seconds")}
+                </p>
+                <p>
+                  {t("gateway:health.queuePending")}: {rpo.data.pending_count} · {formatBytes(rpo.data.pending_bytes ?? 0, i18n.language)}
+                </p>
+              </CardContent>
+            </Card>
           )}
           {health.data && (
             <>

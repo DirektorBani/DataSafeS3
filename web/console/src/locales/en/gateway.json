@@ -89,6 +89,13 @@
     "retryFailed": "Retry failed",
     "clearErrors": "Clear errors"
   },
+  "rpo": {
+    "title": "Real-time RPO",
+    "current": "Current RPO",
+    "ok": "Within RPO",
+    "breached": "RPO breached",
+    "seconds": "s"
+  },
   "queue": {
     "title": "Replication queue",
     "description": "Pending async replication tasks (processed every ~2s)",

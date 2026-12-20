@@ -252,6 +252,7 @@ func NewServer(cfg Config) (*Server, error) {
 	observability.SetStorageStats(s.storageStats)
 	observability.SetExtendedStats(s.extendedStats)
 	s.wireReplicationHooks()
+	s.wireBucketReplication()
 	if err := s.wireEventSinks(); err != nil {
 		meta.Close()
 		return nil, err
@@ -801,6 +802,10 @@ func (s *Server) routes() {
 	mux.HandleFunc("DELETE /api/v1/site-replication/rules/{id}", adminOnly(s.handleDeleteSiteReplicationRule))
 	mux.HandleFunc("POST /api/v1/site-replication/rules/{id}/sync", adminOnly(s.handleTriggerSiteReplicationSync))
 	mux.HandleFunc("GET /api/v1/site-replication/status", adminOnly(s.handleSiteReplicationStatus))
+	mux.HandleFunc("GET /api/v1/replication/rpo", adminOnly(s.handleReplicationRPO))
+	mux.HandleFunc("POST /api/v1/replication/diff", adminOnly(s.handleReplicationDiff))
+	mux.HandleFunc("POST /api/v1/replication/repair", adminOnly(s.handleReplicationRepair))
+	mux.HandleFunc("POST /api/v1/replication/failback", adminOnly(s.handleReplicationFailback))
 	mux.HandleFunc("GET /api/v1/federation/clusters", adminOnly(s.handleListFederationClusters))
 	mux.HandleFunc("POST /api/v1/federation/clusters", adminOnly(s.handleCreateFederationCluster))
 	mux.HandleFunc("DELETE /api/v1/federation/clusters/{id}", adminOnly(s.handleDeleteFederationCluster))

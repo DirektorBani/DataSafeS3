@@ -73,3 +73,22 @@ GET /api/v1/site-replication/status
 3. `STORAGE_TRUSTED_CLUSTER_REPL_ENABLED=true`
 
 Подробнее: [Operations — trusted clusters](../../operations-guide/ru/trusted-clusters.md)
+
+---
+
+## Стандартный S3 API репликации бакета
+
+`PutBucketReplication`, `GetBucketReplication` и `DeleteBucketReplication` принимают XML-схему AWS (`Role`, `Rule`, `Priority`, `Filter`/`Prefix`/`Tag`, `Status`, `Destination`, `DeleteMarkerReplication`, `ExistingObjectReplication`). На исходном бакете должно быть включено версионирование.
+
+Role и назначение переводятся на существующие движки:
+
+| Назначение | Как выбирается |
+|------------|----------------|
+| Локальный бакет | Бакет назначения есть на этом сервере |
+| Site peer | `Role` совпадает с id или именем пира, либо включён ровно один пир |
+| Trusted cluster | `Role` совпадает со спаренным кластером |
+| Gateway | `Role` совпадает с подключением шлюза, либо есть ровно одно подключение |
+
+`HeadObject` и `GetObject` возвращают `x-amz-replication-status`: `PENDING`, `COMPLETED`, `FAILED` или `REPLICA`.
+
+Исходный код: [https://gitverse.ru/DirektorBani/DataSafeS3](https://gitverse.ru/DirektorBani/DataSafeS3)

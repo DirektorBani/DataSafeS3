@@ -10,12 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DirektorBani/datasafe/internal/api/s3"
 	"github.com/DirektorBani/datasafe/internal/metadata"
 	"github.com/DirektorBani/datasafe/internal/observability"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
+	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
 func siteReplEnabled() bool {
@@ -25,9 +26,6 @@ func siteReplEnabled() bool {
 
 func (s *Server) enqueueSiteReplication(event, bucket, key string) {
 	if bucket == metadata.TrashBucketName || key == "" {
-		return
-	}
-	if !siteReplEnabled() && !trustedClusterReplEnabled() {
 		return
 	}
 	logicalBucket := bucket
@@ -40,9 +38,16 @@ func (s *Server) enqueueSiteReplication(event, bucket, key string) {
 	if err != nil || len(rules) == 0 {
 		return
 	}
+	if s.objectReplicationStatus(logicalBucket, key) == metadata.ReplicationStatusReplica {
+		return
+	}
+	tags := s.objectTags(logicalBucket, key)
 	now := time.Now().UTC()
+	queued := false
 	for _, rule := range rules {
-		if rule.TrustedClusterID != "" {
+		if rule.Local {
+			// Local S3-managed rules run without STORAGE_SITE_REPLICATION_ENABLED.
+		} else if rule.TrustedClusterID != "" {
 			if !trustedClusterReplEnabled() {
 				continue
 			}
@@ -50,6 +55,15 @@ func (s *Server) enqueueSiteReplication(event, bucket, key string) {
 				continue
 			}
 		} else if !siteReplEnabled() {
+			continue
+		}
+		if event == metadata.SiteReplEventDelete && !rule.ReplicateDeletes() {
+			continue
+		}
+		if event != metadata.SiteReplEventDelete && !rule.Filter().Matches(key, tags) {
+			continue
+		}
+		if event == metadata.SiteReplEventDelete && rule.Prefix != "" && !strings.HasPrefix(key, rule.Prefix) {
 			continue
 		}
 		task := metadata.SiteReplicationTask{
@@ -63,13 +77,14 @@ func (s *Server) enqueueSiteReplication(event, bucket, key string) {
 			NextAttempt:  now,
 		}
 		_ = s.meta.PutSiteReplicationTask(task)
+		queued = true
+	}
+	if queued {
+		s.markObjectReplicationStatus(logicalBucket, key, metadata.ReplicationStatusPending)
 	}
 }
 
 func (s *Server) runSiteReplicationWorker(ctx context.Context) {
-	if !siteReplWorkerEnabled() {
-		return
-	}
 	interval := 2 * time.Second
 	if v := os.Getenv("STORAGE_SITE_REPL_WORKER_INTERVAL"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
@@ -101,6 +116,8 @@ func (s *Server) processSiteReplicationOnce(ctx context.Context) {
 			if task.Attempts < 5 {
 				task.Status = metadata.SiteReplTaskPending
 				task.NextAttempt = time.Now().UTC().Add(time.Duration(task.Attempts*task.Attempts) * time.Second)
+			} else {
+				s.markObjectReplicationStatus(task.SourceBucket, task.Key, metadata.ReplicationStatusFailed)
 			}
 			_ = s.meta.PutSiteReplicationTask(task)
 			continue
@@ -109,9 +126,11 @@ func (s *Server) processSiteReplicationOnce(ctx context.Context) {
 		task.Status = metadata.SiteReplTaskDone
 		task.ProcessedAt = &now
 		_ = s.meta.PutSiteReplicationTask(task)
+		s.markObjectReplicationStatus(task.SourceBucket, task.Key, metadata.ReplicationStatusCompleted)
 	}
 	st, _ := s.meta.SiteReplicationStatus()
 	observability.SetSiteReplicationMetrics(st.PendingCount, st.LagSeconds)
+	s.refreshReplicationRPOMetrics()
 }
 
 func (s *Server) processSiteReplicationTask(ctx context.Context, task metadata.SiteReplicationTask) error {
@@ -129,17 +148,19 @@ func (s *Server) processSiteReplicationTask(ctx context.Context, task metadata.S
 	if rule.ID == "" || !rule.Enabled {
 		return metadata.ErrNotFound
 	}
+	sk := s.storageKeyForLogicalBucket(task.SourceBucket)
+	if rule.Local {
+		return s.processLocalReplicationTask(ctx, rule, task, sk)
+	}
 	client, _, err := s.siteReplS3ClientForRule(ctx, rule)
 	if err != nil {
 		return err
 	}
-	sk := s.storageKeyForLogicalBucket(task.SourceBucket)
 	switch task.Event {
 	case metadata.SiteReplEventDelete:
-		_, err = client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(rule.DestBucket), Key: aws.String(task.Key)})
-		return err
+		return replicaDeleteObject(ctx, client, rule.DestBucket, task.Key)
 	default:
-		rc, _, err := s.svc.GetObject(ctx, sk, task.Key, "")
+		rc, rec, err := s.svc.GetObject(ctx, sk, task.Key, "")
 		if err != nil {
 			return err
 		}
@@ -149,16 +170,58 @@ func (s *Server) processSiteReplicationTask(ctx context.Context, task metadata.S
 			return err
 		}
 		task.Bytes = int64(len(body))
-		_, err = client.PutObject(ctx, &s3.PutObjectInput{
-			Bucket: aws.String(rule.DestBucket),
-			Key:    aws.String(task.Key),
-			Body:   bytes.NewReader(body),
-		})
-		return err
+		ct := rec.ContentType
+		if ct == "" {
+			ct = "application/octet-stream"
+		}
+		put := &awss3.PutObjectInput{
+			Bucket:        aws.String(rule.DestBucket),
+			Key:           aws.String(task.Key),
+			Body:          bytes.NewReader(body),
+			ContentLength: aws.Int64(int64(len(body))),
+			ContentType:   aws.String(ct),
+		}
+		return replicaPutObject(ctx, client, put)
 	}
 }
 
-func siteReplS3Client(peer metadata.SiteReplicationPeer) (*s3.Client, error) {
+func (s *Server) processLocalReplicationTask(ctx context.Context, rule metadata.SiteReplicationRule, task metadata.SiteReplicationTask, srcKey string) error {
+	dstKey := s.storageKeyForLogicalBucket(rule.DestBucket)
+	if _, err := s.meta.GetBucket(rule.DestBucket); err != nil {
+		return err
+	}
+	rctx := ctx
+	switch task.Event {
+	case metadata.SiteReplEventDelete:
+		return s.svc.DeleteObject(s3.WithReplicaPut(rctx), dstKey, task.Key, "")
+	default:
+		rc, rec, err := s.svc.GetObject(ctx, srcKey, task.Key, "")
+		if err != nil {
+			return err
+		}
+		defer rc.Close()
+		ct := rec.ContentType
+		if ct == "" {
+			ct = "application/octet-stream"
+		}
+		_, err = s.svc.PutObject(s3.WithReplicaPut(ctx), dstKey, task.Key, rc, rec.Size, ct, rec.Metadata)
+		if err != nil {
+			return err
+		}
+		if len(rec.Tags) > 0 {
+			_ = s.svc.SetObjectTags(ctx, dstKey, task.Key, "", rec.Tags)
+		}
+		if rule.StorageClass != "" {
+			if obj, gerr := s.meta.GetObject(dstKey, task.Key); gerr == nil {
+				obj.StorageClass = rule.StorageClass
+				_ = s.meta.PutObject(obj)
+			}
+		}
+		return nil
+	}
+}
+
+func siteReplS3Client(peer metadata.SiteReplicationPeer) (*awss3.Client, error) {
 	endpoint := strings.TrimSuffix(peer.Endpoint, "/")
 	cfg, err := awsconfig.LoadDefaultConfig(context.Background(),
 		awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(peer.AccessKey, peer.SecretKey, "")),
@@ -167,7 +230,7 @@ func siteReplS3Client(peer metadata.SiteReplicationPeer) (*s3.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s3.NewFromConfig(cfg, func(o *s3.Options) {
+	return awss3.NewFromConfig(cfg, func(o *awss3.Options) {
 		o.BaseEndpoint = aws.String(endpoint)
 		o.UsePathStyle = true
 	}), nil
@@ -285,13 +348,4 @@ func (s *Server) handleTriggerSiteReplicationSync(w http.ResponseWriter, r *http
 		return
 	}
 	writeJSON(w, http.StatusNotFound, map[string]any{"error": "not found"})
-}
-
-func (s *Server) handleSiteReplicationStatus(w http.ResponseWriter, r *http.Request) {
-	st, err := s.meta.SiteReplicationStatus()
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
-		return
-	}
-	writeJSON(w, http.StatusOK, st)
 }

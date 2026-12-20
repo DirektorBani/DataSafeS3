@@ -116,6 +116,15 @@ HA standby HTTP stays **19011** and **19013**. The NATS profile on the HA compos
 1. Promote Site B Postgres if metadata was replicated (separate deployment).
 2. Point DNS / Ingress to Site B console and S3 endpoint.
 3. Verify sample object GET and `GET /api/v1/site-replication/status` on remaining site.
+4. Compare buckets and repair drift, then fail back when the original site is healthy:
+
+```bash
+storage-cli replication diff --source prod --target prod-dr
+storage-cli replication repair --source prod --target prod-dr --apply-deletes
+storage-cli replication failback --source prod --target prod-dr --reverse-rules
+```
+
+Admin API: `POST /api/v1/replication/diff`, `POST /api/v1/replication/repair`, `POST /api/v1/replication/failback`. Real-time RPO: `GET /api/v1/replication/rpo`.
 
 ## Testing
 

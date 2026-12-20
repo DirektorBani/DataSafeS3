@@ -129,3 +129,27 @@ POST /api/v1/clusters/{id}/replication-rules
 ```
 
 Operations detail: [Operations guide — trusted clusters](../../operations-guide/en/trusted-clusters.md)
+
+---
+
+## Standard S3 bucket replication API
+
+`PutBucketReplication`, `GetBucketReplication`, and `DeleteBucketReplication` use the AWS XML schema (`Role`, `Rule`, `Priority`, `Filter`/`Prefix`/`Tag`, `Status`, `Destination`, `DeleteMarkerReplication`, `ExistingObjectReplication`). Versioning must be enabled on the source bucket.
+
+The Role or destination is mapped onto the existing engines:
+
+| Destination | How it is chosen |
+|-------------|------------------|
+| Local bucket | Destination bucket exists on this server |
+| Site peer | `Role` matches a peer id or name, or exactly one peer is enabled |
+| Trusted cluster | `Role` matches a paired cluster |
+| Gateway | `Role` matches a gateway connection, or exactly one connection exists |
+
+```bash
+aws --endpoint-url http://127.0.0.1:9000 s3api put-bucket-replication \
+  --bucket source --replication-configuration file://replication.json
+```
+
+`HeadObject` and `GetObject` return `x-amz-replication-status`: `PENDING`, `COMPLETED`, `FAILED`, or `REPLICA`.
+
+Source: [https://gitverse.ru/DirektorBani/DataSafeS3](https://gitverse.ru/DirektorBani/DataSafeS3)

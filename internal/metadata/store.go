@@ -78,6 +78,7 @@ type ObjectRecord struct {
 	Tags              map[string]string `json:"tags,omitempty"`
 	CreatedAt         time.Time         `json:"created_at,omitempty"`
 	Encryption        *ObjectEncryption `json:"encryption,omitempty"`
+	ReplicationStatus string            `json:"replication_status,omitempty"`
 }
 
 // ObjectEncryption is the wrapped-DEK record stored with an object or version.

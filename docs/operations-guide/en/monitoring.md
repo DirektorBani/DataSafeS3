@@ -92,6 +92,8 @@ Configure cluster members in Admin API / console **Cluster** settings so the mon
 | Disk > 85% | node filesystem / `datasafe_host_disk_used_percent` |
 | Gateway replication queue backlog | `datasafe_replication_queue_depth` |
 | Site replication lag | `datasafe_site_replication_lag_seconds` |
+| Replication RPO | `datasafe_replication_rpo_seconds` |
+| Replication failures | `datasafe_replication_failed_objects` |
 | Site replication queue | `datasafe_site_replication_queue_depth` |
 | Erasure degraded sets | `datasafe_erasure_degraded_shard_sets` |
 | Cluster node offline | `datasafe_cluster_nodes_offline > 0` or `datasafe_cluster_node_up == 0` |
@@ -108,6 +110,10 @@ Configure cluster members in Admin API / console **Cluster** settings so the mon
 | `datasafe_erasure_heal_bytes_total` | Bytes rebuilt by heal worker |
 | `datasafe_site_replication_lag_seconds` | Time since last completed site-replication task |
 | `datasafe_site_replication_queue_depth` | Pending site-replication tasks |
+| `datasafe_replication_rpo_seconds{bucket,site,engine}` | Current lag used as the live RPO |
+| `datasafe_replication_pending_objects{bucket,site,engine}` | Pending objects |
+| `datasafe_replication_pending_bytes{bucket,site,engine}` | Pending bytes |
+| `datasafe_replication_failed_objects{bucket,site,engine}` | Objects whose last replication failed |
 | `datasafe_postgres_replication_lag_seconds` | Exposed via `/healthz` / metrics when Postgres backend is used |
 
 Enable site replication worker: `STORAGE_SITE_REPLICATION_ENABLED=true` on the **source** site only.

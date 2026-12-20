@@ -20,7 +20,7 @@ func scanObject(row interface {
 	var sched, ret pgtype.Timestamptz
 	var meta, tags, enc []byte
 	err := row.Scan(&rec.Bucket, &rec.Key, &rec.VersionID, &rec.Size, &rec.ETag, &rec.ContentType,
-		&rec.LastModified, &sched, &rec.IsDeleteMarker, &rec.LegalHold, &ret, &rec.StorageClass, &meta, &tags, &rec.CreatedAt, &enc)
+		&rec.LastModified, &sched, &rec.IsDeleteMarker, &rec.LegalHold, &ret, &rec.StorageClass, &meta, &tags, &rec.CreatedAt, &enc, &rec.ReplicationStatus)
 	if err != nil {
 		return rec, err
 	}
@@ -171,15 +171,15 @@ func (s *Store) putObjectQ(ctx context.Context, q pgExec, rec metadata.ObjectRec
 		_, err := q.Exec(ctx, `
 			INSERT INTO objects (bucket, key, version_id, size, etag, content_type, last_modified,
 				scheduled_delete_at, is_delete_marker, legal_hold, retention_until, storage_class,
-				metadata, tags, created_at, is_latest, encryption)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,TRUE,$16)
+				metadata, tags, created_at, is_latest, encryption, replication_status)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,TRUE,$16,$17)
 			ON CONFLICT (bucket, key, version_id) DO UPDATE SET
 				size=$4, etag=$5, content_type=$6, last_modified=$7, scheduled_delete_at=$8,
 				is_delete_marker=$9, legal_hold=$10, retention_until=$11, storage_class=$12,
-				metadata=$13, tags=$14, is_latest=objects.is_latest, encryption=$16`,
+				metadata=$13, tags=$14, is_latest=objects.is_latest, encryption=$16, replication_status=$17`,
 			rec.Bucket, rec.Key, rec.VersionID, rec.Size, rec.ETag, rec.ContentType, rec.LastModified,
 			timestamptzPtr(rec.ScheduledDeleteAt), rec.IsDeleteMarker, rec.LegalHold,
-			timestamptzPtr(rec.RetentionUntil), rec.StorageClass, meta, tags, rec.CreatedAt, encryptionArg(rec.Encryption))
+			timestamptzPtr(rec.RetentionUntil), rec.StorageClass, meta, tags, rec.CreatedAt, encryptionArg(rec.Encryption), rec.ReplicationStatus)
 		return err
 	}
 	// Delete and insert share the caller's transaction. A separate autocommit
@@ -191,8 +191,8 @@ func (s *Store) putObjectQ(ctx context.Context, q pgExec, rec metadata.ObjectRec
 	_, err := q.Exec(ctx, `
 		INSERT INTO objects (bucket, key, version_id, size, etag, content_type, last_modified,
 			scheduled_delete_at, is_delete_marker, legal_hold, retention_until, storage_class,
-			metadata, tags, created_at, is_latest, encryption)
-		VALUES ($1,$2,'', $3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,TRUE,$15)
+			metadata, tags, created_at, is_latest, encryption, replication_status)
+		VALUES ($1,$2,'', $3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,TRUE,$15,$16)
 		ON CONFLICT (bucket, key, version_id) DO UPDATE SET
 			size = EXCLUDED.size,
 			etag = EXCLUDED.etag,
@@ -207,10 +207,11 @@ func (s *Store) putObjectQ(ctx context.Context, q pgExec, rec metadata.ObjectRec
 			tags = EXCLUDED.tags,
 			created_at = EXCLUDED.created_at,
 			is_latest = TRUE,
-			encryption = EXCLUDED.encryption`,
+			encryption = EXCLUDED.encryption,
+			replication_status = EXCLUDED.replication_status`,
 		rec.Bucket, rec.Key, rec.Size, rec.ETag, rec.ContentType, rec.LastModified,
 		timestamptzPtr(rec.ScheduledDeleteAt), rec.IsDeleteMarker, rec.LegalHold,
-		timestamptzPtr(rec.RetentionUntil), rec.StorageClass, meta, tags, rec.CreatedAt, encryptionArg(rec.Encryption))
+		timestamptzPtr(rec.RetentionUntil), rec.StorageClass, meta, tags, rec.CreatedAt, encryptionArg(rec.Encryption), rec.ReplicationStatus)
 	return err
 }
 
@@ -232,7 +233,7 @@ func (s *Store) GetObjectVersion(bucket, key, versionID string) (metadata.Object
 		row := s.pool.QueryRow(ctx, `
 			SELECT bucket, key, version_id, size, COALESCE(etag,''), COALESCE(content_type,''),
 				last_modified, scheduled_delete_at, is_delete_marker, legal_hold, retention_until,
-				COALESCE(storage_class,''), metadata, tags, created_at, encryption
+				COALESCE(storage_class,''), metadata, tags, created_at, encryption, COALESCE(replication_status,'')
 			FROM objects WHERE bucket=$1 AND key=$2 AND is_latest=TRUE`, bucket, key)
 		rec, err := scanObject(row)
 		if err != nil {
@@ -246,7 +247,7 @@ func (s *Store) GetObjectVersion(bucket, key, versionID string) (metadata.Object
 	row := s.pool.QueryRow(ctx, `
 		SELECT bucket, key, version_id, size, COALESCE(etag,''), COALESCE(content_type,''),
 			last_modified, scheduled_delete_at, is_delete_marker, legal_hold, retention_until,
-			COALESCE(storage_class,''), metadata, tags, created_at, encryption
+			COALESCE(storage_class,''), metadata, tags, created_at, encryption, COALESCE(replication_status,'')
 		FROM objects WHERE bucket=$1 AND key=$2 AND version_id=$3`, bucket, key, versionID)
 	rec, err := scanObject(row)
 	if err != nil {
@@ -319,7 +320,7 @@ func (s *Store) ListObjectsPage(bucket, prefix, startAfter string, maxKeys int) 
 	rows, err := s.readQueryPool().Query(ctx, `
 		SELECT bucket, key, version_id, size, COALESCE(etag,''), COALESCE(content_type,''),
 			last_modified, scheduled_delete_at, is_delete_marker, legal_hold, retention_until,
-			COALESCE(storage_class,''), metadata, tags, created_at, encryption
+			COALESCE(storage_class,''), metadata, tags, created_at, encryption, COALESCE(replication_status,'')
 		FROM objects WHERE bucket=$1 AND is_latest=TRUE AND is_delete_marker=FALSE
 			AND key LIKE $2 AND ($3 = '' OR key > $3)
 		ORDER BY key LIMIT $4`, bucket, prefix+"%", startAfter, maxKeys+1)
@@ -350,7 +351,7 @@ func (s *Store) ListObjectVersions(bucket, prefix string, maxKeys int) ([]metada
 	q := `
 		SELECT bucket, key, version_id, size, COALESCE(etag,''), COALESCE(content_type,''),
 			last_modified, scheduled_delete_at, is_delete_marker, legal_hold, retention_until,
-			COALESCE(storage_class,''), metadata, tags, created_at, encryption
+			COALESCE(storage_class,''), metadata, tags, created_at, encryption, COALESCE(replication_status,'')
 		FROM objects WHERE bucket=$1 AND key LIKE $2
 		ORDER BY key, last_modified DESC, version_id DESC`
 	args := []any{bucket, prefix + "%"}
@@ -403,6 +404,27 @@ func (s *Store) SetObjectTags(bucket, key, versionID string, tags map[string]str
 		return s.PutObjectVersioned(rec)
 	}
 	return s.PutObject(rec)
+}
+
+func (s *Store) SetObjectReplicationStatus(bucket, key, versionID, status string) error {
+	bucket = s.normalizeObjectBucket(bucket)
+	ctx := context.Background()
+	var tag pgconn.CommandTag
+	var err error
+	if versionID != "" {
+		tag, err = s.pool.Exec(ctx, `UPDATE objects SET replication_status=$1 WHERE bucket=$2 AND key=$3 AND version_id=$4`,
+			status, bucket, key, versionID)
+	} else {
+		tag, err = s.pool.Exec(ctx, `UPDATE objects SET replication_status=$1 WHERE bucket=$2 AND key=$3 AND is_latest=TRUE`,
+			status, bucket, key)
+	}
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return metadata.ErrNotFound
+	}
+	return nil
 }
 
 func (s *Store) UpdateObjectMeta(bucket, key, versionID string, meta map[string]string, contentType string) error {

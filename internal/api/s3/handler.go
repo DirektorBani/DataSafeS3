@@ -95,6 +95,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				h.putBucketNotification(w, r, bucket)
 				return
 			}
+			if q.Has("replication") {
+				h.putBucketReplication(w, r, bucket)
+				return
+			}
 			h.createBucket(w, r, bucket)
 		case http.MethodDelete:
 			if q.Has("encryption") {
@@ -107,6 +111,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if q.Has("notification") {
 				h.deleteBucketNotification(w, r, bucket)
+				return
+			}
+			if q.Has("replication") {
+				h.deleteBucketReplication(w, r, bucket)
 				return
 			}
 			h.deleteBucket(w, r, bucket)
@@ -133,6 +141,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if q.Has("policy") {
 				h.getBucketPolicy(w, r, bucket)
+				return
+			}
+			if q.Has("replication") {
+				h.getBucketReplication(w, r, bucket)
 				return
 			}
 			if q.Has("versions") {
@@ -773,6 +785,9 @@ func (h *Handler) putObject(w http.ResponseWriter, r *http.Request, bucket, key 
 		writeError(w, r, http.StatusBadRequest, "InvalidArgument", "SSEAlgorithm must be AES256 or aws:kms")
 		return
 	}
+	if strings.EqualFold(r.Header.Get("X-Datasafe-Replica"), "true") {
+		ctx = WithReplicaPut(ctx)
+	}
 	rec, err := h.Svc.PutObject(ctx, sk, key, body, size, contentType, userMetadata(r.Header))
 	if err != nil {
 		mapErr(w, r, err)
@@ -895,6 +910,7 @@ func (h *Handler) serveObject(w http.ResponseWriter, r *http.Request, storageBuc
 	}
 	applySSEHeaders(w, rec)
 	writeObjectMeta(w, rec)
+	writeReplicationStatus(w, rec)
 	w.Header().Set("ETag", rec.ETag)
 	if rec.VersionID != "" {
 		w.Header().Set("x-amz-version-id", rec.VersionID)
@@ -974,6 +990,7 @@ func (h *Handler) serveHeadObject(w http.ResponseWriter, r *http.Request, storag
 	}
 	applySSEHeaders(w, rec)
 	writeObjectMeta(w, rec)
+	writeReplicationStatus(w, rec)
 	w.Header().Set("ETag", rec.ETag)
 	if rec.VersionID != "" {
 		w.Header().Set("x-amz-version-id", rec.VersionID)
@@ -1014,6 +1031,9 @@ func (h *Handler) deleteObject(w http.ResponseWriter, r *http.Request, bucket, k
 		return
 	}
 	ctx := WithUserMetadata(WithObjectEvents(r.Context()), userMetadata(r.Header))
+	if strings.EqualFold(r.Header.Get("X-Datasafe-Replica"), "true") {
+		ctx = WithReplicaPut(ctx)
+	}
 	if _, err := h.Svc.DeleteObjectResult(ctx, sk, key, versionID, DeleteOptions{BypassGovernance: bypass}); err != nil {
 		if err == metadata.ErrRetentionLocked || err == metadata.ErrLegalHold {
 			h.emitActivity(r, creds.AccessKey, metadata.ActionObjectDeleteBlocked, "object", bucket+"/"+key)

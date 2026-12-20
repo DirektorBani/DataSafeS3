@@ -284,18 +284,26 @@ type GatewayConnection struct {
 }
 
 type ReplicationRule struct {
-	ID              string     `json:"id"`
-	Name            string     `json:"name"`
-	SourceBucket    string     `json:"source_bucket"`
-	DestConnection  string     `json:"dest_connection_id"`
-	DestBucket      string     `json:"dest_bucket"`
-	Enabled         bool       `json:"enabled"`
-	CreatedAt       time.Time  `json:"created_at"`
-	SyncSchedule    string     `json:"sync_schedule,omitempty"`
-	LastSyncAt      *time.Time `json:"last_sync_at,omitempty"`
-	LastSyncStatus  string     `json:"last_sync_status,omitempty"`
-	LastSyncError   string     `json:"last_sync_error,omitempty"`
-	LastSyncObjects int        `json:"last_sync_objects,omitempty"`
+	ID                        string            `json:"id"`
+	Name                      string            `json:"name"`
+	SourceBucket              string            `json:"source_bucket"`
+	DestConnection            string            `json:"dest_connection_id"`
+	DestBucket                string            `json:"dest_bucket"`
+	Enabled                   bool              `json:"enabled"`
+	CreatedAt                 time.Time         `json:"created_at"`
+	SyncSchedule              string            `json:"sync_schedule,omitempty"`
+	LastSyncAt                *time.Time        `json:"last_sync_at,omitempty"`
+	LastSyncStatus            string            `json:"last_sync_status,omitempty"`
+	LastSyncError             string            `json:"last_sync_error,omitempty"`
+	LastSyncObjects           int               `json:"last_sync_objects,omitempty"`
+	Prefix                    string            `json:"prefix,omitempty"`
+	Tags                      map[string]string `json:"tags,omitempty"`
+	Priority                  int               `json:"priority,omitempty"`
+	DeleteMarkerReplication   bool              `json:"delete_marker_replication,omitempty"`
+	StorageClass              string            `json:"storage_class,omitempty"`
+	S3RuleID                  string            `json:"s3_rule_id,omitempty"`
+	S3Managed                 bool              `json:"s3_managed,omitempty"`
+	ExistingObjectReplication bool              `json:"existing_object_replication,omitempty"`
 }
 
 type SyncJob struct {

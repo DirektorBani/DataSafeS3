@@ -562,11 +562,28 @@ export type SiteReplicationRule = {
   created_at: string;
 };
 
+export type ReplicationRPOBucket = {
+  bucket: string;
+  site: string;
+  engine: string;
+  lag_seconds: number;
+  pending_objects: number;
+  pending_bytes: number;
+  failed_objects: number;
+  rpo_seconds: number;
+  breached: boolean;
+};
+
 export type SiteReplicationStatus = {
   pending_count: number;
   lag_seconds: number;
   last_error?: string;
   last_processed_at?: string;
+  pending_bytes?: number;
+  failed_count?: number;
+  rpo_seconds?: number;
+  breached?: boolean;
+  buckets?: ReplicationRPOBucket[];
 };
 
 export type ReplicationTask = {
@@ -2135,6 +2152,7 @@ export const api = {
   deleteSiteReplicationRule: (id: string) =>
     fetchJSON<void>(`/site-replication/rules/${encodeURIComponent(id)}`, { method: "DELETE" }),
   siteReplicationStatus: () => fetchJSON<SiteReplicationStatus>("/site-replication/status"),
+  replicationRPO: () => fetchJSON<SiteReplicationStatus>("/replication/rpo"),
   getMe: () =>
     fetchJSON<{
       username: string;

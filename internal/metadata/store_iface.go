@@ -59,6 +59,7 @@ type MetadataStore interface {
 	ListObjectVersionIDs(bucket, key string) ([]string, error)
 	ListObjectsPage(bucket, prefix, startAfter string, maxKeys int) ([]ObjectRecord, bool, string, error)
 	SetObjectTags(bucket, key, versionID string, tags map[string]string) error
+	SetObjectReplicationStatus(bucket, key, versionID, status string) error
 	UpdateObjectMeta(bucket, key, versionID string, meta map[string]string, contentType string) error
 	SetObjectLegalHold(bucket, key, versionID string, hold bool) error
 	SetObjectRetention(bucket, key, versionID string, until time.Time, mode string) error
@@ -243,7 +244,14 @@ type MetadataStore interface {
 	ListSiteReplicationRulesForTrustedCluster(clusterID string) ([]SiteReplicationRule, error)
 	PutSiteReplicationTask(rec SiteReplicationTask) error
 	ListDueSiteReplicationTasks(limit int, now time.Time) ([]SiteReplicationTask, error)
+	ListSiteReplicationTasks() ([]SiteReplicationTask, error)
 	SiteReplicationStatus() (SiteReplicationStatus, error)
+
+	// S3 bucket replication configuration
+	PutBucketReplication(rec BucketReplicationConfig) error
+	GetBucketReplication(bucket string) (BucketReplicationConfig, error)
+	DeleteBucketReplication(bucket string) error
+	ListBucketReplication() ([]BucketReplicationConfig, error)
 
 	// Sharing policies (global, tenant, bucket). scope_id is empty for global.
 	PutSharingPolicy(rec SharingPolicy) error

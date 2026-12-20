@@ -39,6 +39,35 @@ groups:
           summary: Event deliveries are being dropped ({{ $labels.reason }})
           description: The pending cap dropped outbox rows during the last 10 minutes. Object writes were not failed.
 
+  - name: datasafe.replication
+    rules:
+      - alert: DataSafeReplicationRPOBreach
+        expr: datasafe_replication_rpo_seconds > 900 or datasafe_site_replication_lag_seconds > 900
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Replication RPO breached for {{ $labels.bucket }}{{ $labels.site }}
+          description: Replication lag stayed above the 900s RPO target for 5 minutes. Override the console target with STORAGE_REPLICATION_RPO_SECONDS.
+
+      - alert: DataSafeReplicationFailures
+        expr: datasafe_replication_failed_objects > 0 or increase(datasafe_replication_failures_total[10m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Replication failures on {{ $labels.bucket }}
+          description: One or more objects stayed FAILED, or replication failures increased in the last 10 minutes.
+
+      - alert: DataSafeReplicationQueueBacklog
+        expr: datasafe_replication_pending_objects > 1000 or datasafe_site_replication_queue_depth > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Replication queue backlog is high
+          description: Pending replication objects stayed above 1000 for 10 minutes.
+
   - name: datasafe.kms
     rules:
       # The gauge exists only while Vault Transit is enabled on the scraped node.

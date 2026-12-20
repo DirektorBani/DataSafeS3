@@ -149,25 +149,33 @@ func (s *Store) DeleteGatewayConnection(id string) error {
 	return nil
 }
 
-const replicationRuleCols = `id, name, source_bucket, dest_connection_id, dest_bucket, enabled, created_at, COALESCE(sync_schedule,''), last_sync_at, COALESCE(last_sync_status,''), COALESCE(last_sync_error,''), COALESCE(last_sync_objects,0)`
+const replicationRuleCols = `id, name, source_bucket, dest_connection_id, dest_bucket, enabled, created_at, COALESCE(sync_schedule,''), last_sync_at, COALESCE(last_sync_status,''), COALESCE(last_sync_error,''), COALESCE(last_sync_objects,0), COALESCE(prefix,''), tags, COALESCE(priority,0), COALESCE(delete_marker_replication,TRUE), COALESCE(storage_class,''), COALESCE(s3_rule_id,''), COALESCE(s3_managed,FALSE), COALESCE(existing_object_replication,FALSE)`
 
 func scanReplicationRule(scan func(dest ...any) error) (metadata.ReplicationRule, error) {
 	var rec metadata.ReplicationRule
 	var last pgtype.Timestamptz
+	var tags []byte
 	err := scan(&rec.ID, &rec.Name, &rec.SourceBucket, &rec.DestConnection, &rec.DestBucket, &rec.Enabled, &rec.CreatedAt,
-		&rec.SyncSchedule, &last, &rec.LastSyncStatus, &rec.LastSyncError, &rec.LastSyncObjects)
+		&rec.SyncSchedule, &last, &rec.LastSyncStatus, &rec.LastSyncError, &rec.LastSyncObjects,
+		&rec.Prefix, &tags, &rec.Priority, &rec.DeleteMarkerReplication, &rec.StorageClass, &rec.S3RuleID, &rec.S3Managed, &rec.ExistingObjectReplication)
 	rec.LastSyncAt = timePtr(last)
+	rec.Tags = jsonMap(tags)
 	return rec, err
 }
 
 func (s *Store) PutReplicationRule(rec metadata.ReplicationRule) error {
+	tags, _ := marshalJSON(rec.Tags)
+	deleteMarkers := rec.DeleteMarkerReplication || !rec.S3Managed
 	_, err := s.pool.Exec(context.Background(), `
-		INSERT INTO replication_rules (id, name, source_bucket, dest_connection_id, dest_bucket, enabled, created_at, sync_schedule, last_sync_at, last_sync_status, last_sync_error, last_sync_objects)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+		INSERT INTO replication_rules (id, name, source_bucket, dest_connection_id, dest_bucket, enabled, created_at, sync_schedule, last_sync_at, last_sync_status, last_sync_error, last_sync_objects,
+			prefix, tags, priority, delete_marker_replication, storage_class, s3_rule_id, s3_managed, existing_object_replication)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
 		ON CONFLICT (id) DO UPDATE SET name=$2, source_bucket=$3, dest_connection_id=$4, dest_bucket=$5, enabled=$6,
-			sync_schedule=$8, last_sync_at=$9, last_sync_status=$10, last_sync_error=$11, last_sync_objects=$12`,
+			sync_schedule=$8, last_sync_at=$9, last_sync_status=$10, last_sync_error=$11, last_sync_objects=$12,
+			prefix=$13, tags=$14, priority=$15, delete_marker_replication=$16, storage_class=$17, s3_rule_id=$18, s3_managed=$19, existing_object_replication=$20`,
 		rec.ID, rec.Name, rec.SourceBucket, rec.DestConnection, rec.DestBucket, rec.Enabled, rec.CreatedAt,
-		rec.SyncSchedule, timestamptzPtr(rec.LastSyncAt), rec.LastSyncStatus, rec.LastSyncError, rec.LastSyncObjects)
+		rec.SyncSchedule, timestamptzPtr(rec.LastSyncAt), rec.LastSyncStatus, rec.LastSyncError, rec.LastSyncObjects,
+		rec.Prefix, tags, rec.Priority, deleteMarkers, rec.StorageClass, rec.S3RuleID, rec.S3Managed, rec.ExistingObjectReplication)
 	return err
 }
 

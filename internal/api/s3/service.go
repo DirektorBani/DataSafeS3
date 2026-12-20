@@ -54,6 +54,9 @@ type Service struct {
 	// FetchStoredObject copies stored bytes onto this disk when metadata names
 	// the object and the local file is missing. Nil outside an HA group.
 	FetchStoredObject func(ctx context.Context, bucket, key, versionID string) error
+	// OnReplicationConfigChanged applies an S3 ReplicationConfiguration onto
+	// the site/gateway engines. Nil skips engine translation.
+	OnReplicationConfigChanged func(storageBucket string, cfg metadata.BucketReplicationConfig, deleted bool) error
 	// putStripes serializes writers of one key on this process so the file,
 	// etag, and metadata row belong to the same last writer.
 	putStripes [64]sync.Mutex
@@ -723,6 +726,9 @@ func (s *Service) putObject(ctx context.Context, bucket, key string, r io.Reader
 	if bucketRec.StorageClass != "" {
 		rec.StorageClass = bucketRec.StorageClass
 	}
+	if replicaPutFrom(ctx) {
+		rec.ReplicationStatus = metadata.ReplicationStatusReplica
+	}
 	if bucketRec.ObjectLock && bucketRec.RetentionDays > 0 {
 		until := info.LastModified.Add(time.Duration(bucketRec.RetentionDays) * 24 * time.Hour)
 		rec.RetentionUntil = &until
@@ -996,6 +1002,9 @@ func (s *Service) deleteObject(ctx context.Context, bucket, key, versionID strin
 			IsDeleteMarker: true,
 			LastModified:   time.Now().UTC(),
 			Metadata:       userMetadataFrom(ctx),
+		}
+		if replicaPutFrom(ctx) {
+			rec.ReplicationStatus = metadata.ReplicationStatusReplica
 		}
 		evs = s.appendObjectOutbox(ctx, bucketRec, rec, "delete", evs)
 		dropped, err := s.commitObjectRecord(rec, true, evs)
@@ -1498,6 +1507,72 @@ func (s *Service) GetBucketLifecycle(bucket string) ([]metadata.LifecycleRule, e
 func (s *Service) SetBucketLifecycle(bucket string, rules []metadata.LifecycleRule) error {
 	bucket = s.normalizeBucketKey(bucket)
 	return s.Meta.SetBucketLifecycle(bucket, rules)
+}
+
+var errReplicationVersioning = errors.New("versioning must be enabled on the bucket to configure replication")
+
+func (s *Service) GetBucketReplication(bucket string) (metadata.BucketReplicationConfig, error) {
+	bucket = s.normalizeBucketKey(bucket)
+	rec, err := s.Meta.GetBucketByKey(bucket)
+	if err != nil {
+		return metadata.BucketReplicationConfig{}, err
+	}
+	cfg, err := s.Meta.GetBucketReplication(rec.Name)
+	if err != nil {
+		cfg, err = s.Meta.GetBucketReplication(bucket)
+	}
+	return cfg, err
+}
+
+func (s *Service) PutBucketReplication(bucket string, cfg metadata.BucketReplicationConfig) error {
+	bucket = s.normalizeBucketKey(bucket)
+	rec, err := s.Meta.GetBucketByKey(bucket)
+	if err != nil {
+		return err
+	}
+	if !rec.Versioning || rec.VersioningSuspended {
+		return errReplicationVersioning
+	}
+	cfg.Bucket = rec.Name
+	if cfg.Bucket == "" {
+		cfg.Bucket = bucket
+	}
+	if s.OnReplicationConfigChanged != nil {
+		return s.OnReplicationConfigChanged(bucket, cfg, false)
+	}
+	return s.Meta.PutBucketReplication(cfg)
+}
+
+func (s *Service) DeleteBucketReplication(bucket string) error {
+	bucket = s.normalizeBucketKey(bucket)
+	rec, err := s.Meta.GetBucketByKey(bucket)
+	if err != nil {
+		return err
+	}
+	name := rec.Name
+	if name == "" {
+		name = bucket
+	}
+	if s.OnReplicationConfigChanged != nil {
+		_ = s.OnReplicationConfigChanged(bucket, metadata.BucketReplicationConfig{Bucket: name}, true)
+	}
+	err = s.Meta.DeleteBucketReplication(name)
+	if err == metadata.ErrNotFound {
+		err = s.Meta.DeleteBucketReplication(bucket)
+	}
+	return err
+}
+
+type replicaPutKey struct{}
+
+// WithReplicaPut marks a PutObject as a replica write (status REPLICA).
+func WithReplicaPut(ctx context.Context) context.Context {
+	return context.WithValue(ctx, replicaPutKey{}, true)
+}
+
+func replicaPutFrom(ctx context.Context) bool {
+	v, _ := ctx.Value(replicaPutKey{}).(bool)
+	return v
 }
 
 func (s *Service) EnsureTrashBucket(ctx context.Context) error {
