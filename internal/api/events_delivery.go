@@ -10,7 +10,7 @@ import (
 
 // knownDeliverySinks are always listed so the console page is stable when a
 // sink is disabled. Registered sinks that are not in this list are appended.
-var knownDeliverySinks = []string{"kafka", "nats", "webhook"}
+var knownDeliverySinks = []string{"kafka", "nats", "webhook", "siem"}
 
 func (s *Server) handleEventDelivery(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

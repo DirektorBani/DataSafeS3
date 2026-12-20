@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/DirektorBani/datasafe/internal/api/s3"
+	"github.com/DirektorBani/datasafe/internal/audit"
 	"github.com/DirektorBani/datasafe/internal/auth"
 	"github.com/DirektorBani/datasafe/internal/buildinfo"
 	"github.com/DirektorBani/datasafe/internal/cluster/pki"
@@ -29,6 +30,7 @@ import (
 	"github.com/DirektorBani/datasafe/internal/openapi"
 	"github.com/DirektorBani/datasafe/internal/policy"
 	"github.com/DirektorBani/datasafe/internal/security/fieldenc"
+	"github.com/DirektorBani/datasafe/internal/siem"
 	"github.com/DirektorBani/datasafe/internal/storage"
 	"github.com/DirektorBani/datasafe/internal/storage/erasure"
 )
@@ -69,6 +71,10 @@ type Server struct {
 	haLeader              *ha.Leader
 	invJobs               *inventory.JobStore
 	activityRetentionDays int
+	auditSigner           *audit.Signer
+	siemSink              *siem.Sink
+	auditMu               sync.Mutex
+	lastCheckpointSeq     int64
 	gatewaySyncMu         sync.Mutex
 	gatewaySyncing        map[string]struct{}
 	vaultStop             chan struct{}
@@ -249,6 +255,12 @@ func NewServer(cfg Config) (*Server, error) {
 	_ = meta.PutSystemConfig(sysCfg)
 	observability.SetHostDataDir(cfg.DataDir)
 	observability.GlobalSinkManager().Reconfigure(sysCfg.Logging)
+	if signer, err := audit.LoadOrCreateSigner(cfg.DataDir); err != nil {
+		meta.Close()
+		return nil, err
+	} else {
+		s.auditSigner = signer
+	}
 	observability.SetStorageStats(s.storageStats)
 	observability.SetExtendedStats(s.extendedStats)
 	s.wireReplicationHooks()
@@ -308,6 +320,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 	go s.runScheduledDeleteWorker(ctx)
 	go s.runTrashPurgeWorker(ctx)
 	go s.runActivityRetentionWorker(ctx)
+	go s.runAuditCheckpointWorker(ctx)
 	go s.runReplicationWorker(ctx)
 	go s.runReplicationFullSyncWorker(ctx)
 	go s.runScheduledGatewaySync(ctx)
@@ -415,6 +428,9 @@ func (s *Server) purgeActivityOnce() {
 	days := s.activityRetentionDays
 	if days <= 0 {
 		return
+	}
+	if err := s.emitAuditCheckpoint(false); err != nil {
+		slog.Warn("audit checkpoint before retention purge failed", "err", err)
 	}
 	cutoff := time.Now().UTC().Add(-time.Duration(days) * 24 * time.Hour)
 	n, err := s.meta.PurgeActivityBefore(cutoff)
@@ -667,6 +683,15 @@ func (s *Server) routes() {
 
 	mux.HandleFunc("GET /api/v1/activity", adminOnly(s.handleListActivity))
 	mux.HandleFunc("GET /api/v1/activity/export", adminOnly(s.handleExportActivity))
+	mux.HandleFunc("GET /api/v1/audit/status", adminOnly(s.handleAuditStatus))
+	mux.HandleFunc("GET /api/v1/audit/verify", adminOnly(s.handleAuditVerify))
+	mux.HandleFunc("GET /api/v1/audit/checkpoints", adminOnly(s.handleAuditCheckpoints))
+	mux.HandleFunc("GET /api/v1/audit/pubkey", adminOnly(s.handleAuditPubKey))
+	mux.HandleFunc("POST /api/v1/audit/checkpoint", adminOnly(s.handleAuditCheckpointNow))
+	mux.HandleFunc("POST /api/v1/evidence-pack", adminOnly(s.handleEvidencePack))
+	mux.HandleFunc("GET /api/v1/siem/settings", adminOnly(s.handleGetSIEMSettings))
+	mux.HandleFunc("PUT /api/v1/siem/settings", adminOnly(s.handlePutSIEMSettings))
+	mux.HandleFunc("POST /api/v1/siem/test", adminOnly(s.handleSIEMTest))
 	mux.HandleFunc("GET /api/v1/inventory/jobs", adminOnly(s.handleListInventoryJobs))
 	mux.HandleFunc("POST /api/v1/inventory/jobs", adminOnly(s.handleCreateInventoryJob))
 	mux.HandleFunc("GET /api/v1/inventory/jobs/{id}", adminOnly(s.handleGetInventoryJob))

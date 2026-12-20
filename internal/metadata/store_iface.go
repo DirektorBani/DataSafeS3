@@ -134,6 +134,11 @@ type MetadataStore interface {
 	AppendActivity(rec ActivityRecord) error
 	ListActivity(f ActivityFilter) (ActivityListResult, error)
 	PurgeActivityBefore(cutoff time.Time) (int, error)
+	ListActivityChain() ([]ActivityRecord, error)
+	AuditChainHead() (seq int64, hash string, count int64, err error)
+	PutAuditCheckpoint(cp AuditCheckpoint) error
+	ListAuditCheckpoints() ([]AuditCheckpoint, error)
+	LatestAuditCheckpoint() (AuditCheckpoint, error)
 
 	// Usage
 	AddUsageBytes(upload, download int64) error

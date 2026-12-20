@@ -81,6 +81,7 @@ func (s *Server) syncEventSinks() {
 	if s.anyBucketNotification() {
 		s.ensureBucketWebhookSink()
 	}
+	s.syncSIEMSink()
 }
 
 func (s *Server) anyEnabledWebhook() bool {
@@ -132,6 +133,9 @@ func (s *Server) eventSinksFor(eventType string) []string {
 	}
 	if kafkaBrokersConfigured() {
 		add("kafka")
+	}
+	if s.siemConfigured() {
+		add("siem")
 	}
 	return names
 }

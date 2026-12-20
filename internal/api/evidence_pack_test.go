@@ -148,6 +148,16 @@ func TestActivityRetentionPurge(t *testing.T) {
 	_ = s.Meta().AppendActivity(metadata.ActivityRecord{
 		User: "bob", Action: metadata.ActionLogin, ResourceType: "session", ResourceName: "bob", Timestamp: time.Now().UTC(),
 	})
+	seq, hash, count, err := s.Meta().AuditChainHead()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Meta().PutAuditCheckpoint(metadata.AuditCheckpoint{
+		ID: "cp-test", Seq: seq, LastHash: hash, RecordCount: count, CreatedAt: time.Now().UTC(),
+		Hash: "test", PublicKey: "00", Signature: "dGVzdA==",
+	}); err != nil {
+		t.Fatal(err)
+	}
 	n, err := s.Meta().PurgeActivityBefore(time.Now().UTC().Add(-90 * 24 * time.Hour))
 	if err != nil {
 		t.Fatal(err)

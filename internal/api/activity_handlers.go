@@ -27,6 +27,7 @@ func (s *Server) logActivityAs(user, ip, action, resourceType, resourceName stri
 		Timestamp:    time.Now().UTC(),
 	}
 	_ = s.meta.AppendActivity(rec)
+	s.forwardActivityToSIEM(rec)
 	slog.Info("activity",
 		"event", "activity",
 		"user", user,

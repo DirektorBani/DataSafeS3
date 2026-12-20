@@ -40,6 +40,14 @@
     "done": "Activity export downloaded",
     "failed": "Activity export failed"
   },
+  "evidence": {
+    "button": "Evidence pack",
+    "done": "Signed evidence pack downloaded",
+    "failed": "Evidence pack download failed"
+  },
+  "chain": {
+    "status": "Hash chain head {{seq}} · {{checkpoints}} signed checkpoints"
+  },
   "filters": {
     "period": "Period",
     "action": "Action",

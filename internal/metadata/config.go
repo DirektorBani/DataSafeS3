@@ -66,6 +66,30 @@ type SystemConfig struct {
 	// at rest even when field encryption is off.
 	// Per-node environment variables override these values and are not written here.
 	KMS VaultKMSConfig `json:"kms,omitempty"`
+	// SIEM is the native syslog / CEF / LEEF delivery target.
+	SIEM SIEMConfig `json:"siem,omitempty"`
+	// Audit holds checkpoint and WORM settings saved from the console.
+	Audit AuditSettings `json:"audit,omitempty"`
+}
+
+// SIEMConfig is the native SIEM sink. TLS key material is a filesystem path.
+type SIEMConfig struct {
+	Enabled     bool   `json:"enabled"`
+	Address     string `json:"address,omitempty"`
+	Protocol    string `json:"protocol,omitempty"` // tcp | tls
+	Format      string `json:"format,omitempty"`   // rfc5424 | cef | leef
+	TLSCAFile   string `json:"tls_ca_file,omitempty"`
+	TLSCertFile string `json:"tls_cert_file,omitempty"`
+	TLSKeyFile  string `json:"tls_key_file,omitempty"`
+	Hostname    string `json:"hostname,omitempty"`
+	AppName     string `json:"app_name,omitempty"`
+}
+
+// AuditSettings controls checkpoint cadence and the optional WORM bucket.
+type AuditSettings struct {
+	WORMBucket         string `json:"worm_bucket,omitempty"`
+	CheckpointInterval string `json:"checkpoint_interval,omitempty"`
+	CheckpointEvery    int    `json:"checkpoint_every,omitempty"`
 }
 
 // VaultKMSConfig is the shared Vault Transit connection. SecretID and Token are secrets.

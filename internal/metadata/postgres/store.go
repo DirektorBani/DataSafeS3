@@ -88,6 +88,10 @@ func Open(dsn string, readReplicaDSN string) (*Store, error) {
 		s.Close()
 		return nil, err
 	}
+	if err := s.BackfillActivityChain(); err != nil {
+		s.Close()
+		return nil, err
+	}
 	return s, nil
 }
 

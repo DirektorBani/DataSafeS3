@@ -2,6 +2,14 @@
 
 All notable changes to DataSafeS3 are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Tamper-evident activity log.** Each Activity row is sealed into a SHA-256 hash chain (`seq`, `prev_hash`, `hash`). Appends are serialized on Bolt and Postgres. The server emits signed Ed25519 checkpoint manifests and can copy them into `STORAGE_AUDIT_WORM_BUCKET`. `storage-cli audit verify` checks chain continuity, checkpoint signatures, and detects deletion, insertion, or modification.
+- **Native SIEM sinks.** Syslog RFC 5424 over TCP and TLS (optional mTLS) with `rfc5424`, CEF, and LEEF payloads for MaxPatrol SIEM, KUMA, ELK, and Splunk. Configured by `STORAGE_SIEM_*` and **Settings → Event delivery**. Prometheus: `datasafe_siem_delivered_total`, `datasafe_siem_failed_total`, `datasafe_siem_retries_total`.
+- **Signed evidence pack.** `POST /api/v1/evidence-pack`, the Activity **Evidence pack** button, and `storage-cli evidence-pack` write a zip with the activity chain, checkpoints, inventory snapshot, Object Lock configuration, SBOM reference, and a signed manifest.
+
 ## [1.7.2] - 2026-10-31
 
 A maintenance release. The GitVerse release page now carries the `.deb` and `.rpm` packages (1.7.1 had only their checksums).

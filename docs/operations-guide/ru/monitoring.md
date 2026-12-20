@@ -47,6 +47,14 @@
 | `DataSafeEventDroppedIncreasing` | `datasafe_events_dropped_total{reason="pending_cap"}` вырос за последние 10 минут |
 | `DataSafeKMSUnavailable` | `datasafe_kms_available` равен 0 дольше 1 минуты. Ряд публикуется только пока включён Vault Transit |
 
+## Доставка в SIEM
+
+| Метрика | Смысл |
+|---------|--------|
+| `datasafe_siem_delivered_total` | Кадры Syslog, записанные на коллектор |
+| `datasafe_siem_failed_total` | Неудачные попытки доставки |
+| `datasafe_siem_retries_total` | Попытки после предыдущей ошибки |
+
 ## KMS
 
 Ряд **KMS** на том же дашборде обзора. Узел, на котором Vault не включён, не публикует `datasafe_kms_available`, гистограмму запросов и счётчики кэша. Снимайте метрики с каждого узла, чтобы `instance` был этим узлом.

@@ -150,7 +150,7 @@ func (s *Store) init() error {
 		for _, name := range []string{
 			"buckets", "bucket_scope_index", "bucket_access_grants", "bucket_prefix_access_grants",
 			"objects", "object_latest", "multipart", "access_keys",
-			"users", "user_index", "activity", "usage_counters", "usage_snapshots",
+			"users", "user_index", "activity", "audit_chain", "audit_checkpoints", "usage_counters", "usage_snapshots",
 			"config", "trash", "api_tokens", "webhooks", "favorites", "webhook_deliveries",
 			"user_notifications", "recent_items",
 			"event_outbox", "event_outbox_due",
