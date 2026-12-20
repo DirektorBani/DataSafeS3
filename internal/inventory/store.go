@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -31,7 +32,8 @@ func (s *JobStore) Create(bucket, prefix, format, destBucket, destKey string) In
 	if format == "" {
 		format = "csv"
 	}
-	if format != "csv" {
+	format = strings.ToLower(format)
+	if format != "csv" && format != "parquet" {
 		format = "csv"
 	}
 	id := newJobID()

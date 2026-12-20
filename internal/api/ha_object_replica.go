@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/DirektorBani/datasafe/internal/api/s3"
 	"github.com/DirektorBani/datasafe/internal/ha"
 	"github.com/DirektorBani/datasafe/internal/metadata"
 	"github.com/DirektorBani/datasafe/internal/storage"
@@ -581,6 +582,9 @@ func (s *Server) proxyObjectRead(w http.ResponseWriter, r *http.Request) bool {
 func isHAObjectRead(r *http.Request) bool {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		return false
+	}
+	if s3.VirtualHostedObjectRead(r, s3.DomainsFromEnv()) {
+		return true
 	}
 	p := strings.Trim(r.URL.Path, "/")
 	return p != "" && strings.Contains(p, "/")

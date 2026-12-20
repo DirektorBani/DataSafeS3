@@ -148,6 +148,12 @@ export function BucketDetailPage() {
   const [inventoryPrefix, setInventoryPrefix] = useState("");
   const [inventoryDestBucket, setInventoryDestBucket] = useState("");
   const [inventoryDestKey, setInventoryDestKey] = useState("");
+  const [inventoryFormat, setInventoryFormat] = useState("csv");
+  const [inventorySchedule, setInventorySchedule] = useState("manual");
+  const [selectKey, setSelectKey] = useState("");
+  const [selectSql, setSelectSql] = useState("SELECT * FROM s3object LIMIT 20");
+  const [selectFormat, setSelectFormat] = useState("CSV");
+  const [selectResult, setSelectResult] = useState("");
   const [ruleDialog, setRuleDialog] = useState<LifecycleRule | null>(null);
   const [nextMarker, setNextMarker] = useState<string | undefined>();
   const [allFiles, setAllFiles] = useState<ObjectRow[]>([]);
@@ -439,14 +445,18 @@ export function BucketDetailPage() {
       const job = await api.createInventoryJob({
         bucket,
         prefix: inventoryPrefix.trim() || undefined,
-        format: "csv",
+        format: inventoryFormat,
+        schedule: inventorySchedule,
         dest_bucket: dest || undefined,
         dest_key: dest ? inventoryDestKey.trim() || undefined : undefined,
       });
       if (job.status !== "completed") {
         throw new Error(job.error || `inventory status: ${job.status}`);
       }
-      await api.downloadInventoryJob(job.id, `inventory-${bucket}.csv`);
+      await api.downloadInventoryJob(
+        job.id,
+        inventoryFormat === "parquet" ? `inventory-${bucket}.parquet` : `inventory-${bucket}.csv`
+      );
       return job;
     },
     onSuccess: (job) => {
@@ -465,6 +475,24 @@ export function BucketDetailPage() {
       }
     },
     onError: (e: Error) => toast.error(e.message || t("bucketDetail:inventory.failed")),
+  });
+
+  const selectMutation = useMutation({
+    mutationFn: async () => {
+      const jsonType = selectFormat === "JSON" ? (selectKey.endsWith(".jsonl") ? "LINES" : "DOCUMENT") : undefined;
+      return api.selectObject(bucket, {
+        key: selectKey.trim(),
+        sql: selectSql.trim(),
+        format: selectFormat,
+        json_type: jsonType,
+        file_header_info: selectFormat === "CSV" ? "USE" : undefined,
+      });
+    },
+    onSuccess: (res) => {
+      setSelectResult(res.records || "");
+      toast.success(t("bucketDetail:select.done"));
+    },
+    onError: (e: Error) => toast.error(e.message || t("bucketDetail:select.failed")),
   });
 
   const saveLifecycleMutation = useMutation({
@@ -939,6 +967,31 @@ export function BucketDetailPage() {
                           disabled={!inventoryDestBucket.trim()}
                         />
                       </div>
+                      <div className="space-y-2 min-w-32">
+                        <Label>{t("bucketDetail:inventory.format")}</Label>
+                        <Select value={inventoryFormat} onValueChange={setInventoryFormat}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="csv">CSV</SelectItem>
+                            <SelectItem value="parquet">Parquet</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2 min-w-32">
+                        <Label>{t("bucketDetail:inventory.schedule")}</Label>
+                        <Select value={inventorySchedule} onValueChange={setInventorySchedule}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="manual">{t("bucketDetail:inventory.scheduleManual")}</SelectItem>
+                            <SelectItem value="daily">{t("bucketDetail:inventory.scheduleDaily")}</SelectItem>
+                            <SelectItem value="weekly">{t("bucketDetail:inventory.scheduleWeekly")}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                       <Button
                         size="sm"
                         variant="outline"
@@ -946,13 +999,65 @@ export function BucketDetailPage() {
                         onClick={() => inventoryMutation.mutate()}
                       >
                         <Download className="h-4 w-4" />
-                        {t("bucketDetail:inventory.exportCsv")}
+                        {t("bucketDetail:inventory.export")}
                       </Button>
                     </div>
                     <p className="text-xs text-muted-foreground">{t("bucketDetail:inventory.destHint")}</p>
+                    <p className="text-xs text-muted-foreground">{t("bucketDetail:inventory.addressingHint")}</p>
                   </CardContent>
                 </Card>
               )}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">{t("bucketDetail:select.title")}</CardTitle>
+                  <CardDescription>{t("bucketDetail:select.description")}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div className="space-y-2 min-w-48 flex-1">
+                      <Label htmlFor="select-key">{t("bucketDetail:select.key")}</Label>
+                      <Input
+                        id="select-key"
+                        value={selectKey}
+                        onChange={(e) => setSelectKey(e.target.value)}
+                        placeholder={t("bucketDetail:select.keyPlaceholder")}
+                      />
+                    </div>
+                    <div className="space-y-2 min-w-32">
+                      <Label>{t("bucketDetail:select.format")}</Label>
+                      <Select value={selectFormat} onValueChange={setSelectFormat}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="CSV">CSV</SelectItem>
+                          <SelectItem value="JSON">JSON</SelectItem>
+                          <SelectItem value="PARQUET">Parquet</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="select-sql">{t("bucketDetail:select.sql")}</Label>
+                    <Textarea
+                      id="select-sql"
+                      value={selectSql}
+                      onChange={(e) => setSelectSql(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!selectKey.trim() || selectMutation.isPending}
+                    onClick={() => selectMutation.mutate()}
+                  >
+                    {t("bucketDetail:select.run")}
+                  </Button>
+                  {selectResult && (
+                    <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 text-xs">{selectResult}</pre>
+                  )}
+                </CardContent>
+              </Card>
               <BucketSettingsTabs
                 draft={settingsDraft}
                 onDraftChange={setSettingsDraft}

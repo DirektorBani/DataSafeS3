@@ -1293,13 +1293,13 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
       operationId: createInventoryJob
-      summary: Create storage inventory CSV job (manual)
+      summary: Create storage inventory job (CSV or Parquet)
       description: |
-        Admin-first listing export for operator evidence. Not AWS S3 Inventory.
+        Admin-first listing export for operator evidence and scheduled S3 Inventory.
         The bucket name is resolved the same way as other admin/console routes (tenant- and owner-scoped).
         Unknown buckets return 404 before a job is stored. Runs synchronously; returns a completed job.
-        Optional dest_bucket writes CSV as an object (also resolved; unknown dest returns 404).
-        Only `schedule=manual` (or omitted) is supported; other values return 501.
+        Optional dest_bucket writes the report as an object (also resolved; unknown dest returns 404).
+        `schedule` may be `manual`, `daily`, or `weekly`. Daily and weekly require dest_bucket and persist a bucket inventory configuration.
       tags: [Admin]
       security:
         - BearerJWT: []
@@ -1315,8 +1315,8 @@ paths:
               properties:
                 bucket: { type: string }
                 prefix: { type: string }
-                format: { type: string, enum: [csv], default: csv }
-                schedule: { type: string, enum: [manual], default: manual }
+                format: { type: string, enum: [csv, parquet], default: csv }
+                schedule: { type: string, enum: [manual, daily, weekly], default: manual }
                 dest_bucket: { type: string }
                 dest_key: { type: string }
       responses:
@@ -1330,14 +1330,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: bucket or dest_bucket does not resolve for the caller
-        '501':
-          description: Scheduled/cron inventory not available
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error: { type: string }
 
   /inventory/jobs/{id}:
     get:

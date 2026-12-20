@@ -33,6 +33,21 @@ const (
 	LifecycleExpireNoncurrent = "expire_noncurrent"
 )
 
+// InventoryConfig is one S3 Bucket Inventory configuration stored on the bucket.
+type InventoryConfig struct {
+	ID                     string     `json:"id"`
+	Enabled                bool       `json:"enabled"`
+	DestBucket             string     `json:"dest_bucket"`
+	DestPrefix             string     `json:"dest_prefix,omitempty"`
+	DestFormat             string     `json:"dest_format"` // CSV | Parquet
+	DestAccount            string     `json:"dest_account,omitempty"`
+	Schedule               string     `json:"schedule"` // Daily | Weekly
+	IncludedObjectVersions string     `json:"included_object_versions"`
+	FilterPrefix           string     `json:"filter_prefix,omitempty"`
+	OptionalFields         []string   `json:"optional_fields,omitempty"`
+	LastRunAt              *time.Time `json:"last_run_at,omitempty"`
+}
+
 type BucketRecord struct {
 	StorageKey          string            `json:"storage_key,omitempty"`
 	Name                string            `json:"name"`
@@ -42,6 +57,7 @@ type BucketRecord struct {
 	TeamID              string            `json:"team_id,omitempty"`
 	Policy              string            `json:"policy,omitempty"`
 	LifecycleRules      []LifecycleRule   `json:"lifecycle_rules,omitempty"`
+	InventoryConfigs    []InventoryConfig `json:"inventory_configs,omitempty"`
 	Description         string            `json:"description,omitempty"`
 	Versioning          bool              `json:"versioning_enabled"`
 	VersioningSuspended bool              `json:"versioning_suspended,omitempty"`
@@ -547,6 +563,26 @@ func (s *Store) SetBucketLifecycle(storageKey string, rules []LifecycleRule) err
 			return err
 		}
 		rec.LifecycleRules = rules
+		updated, err := json.Marshal(rec)
+		if err != nil {
+			return err
+		}
+		return b.Put([]byte(storageKey), updated)
+	})
+}
+
+func (s *Store) SetBucketInventory(storageKey string, configs []InventoryConfig) error {
+	return s.db.Update(func(tx *bolt.Tx) error {
+		b := tx.Bucket([]byte("buckets"))
+		data := b.Get([]byte(storageKey))
+		if data == nil {
+			return ErrNotFound
+		}
+		var rec BucketRecord
+		if err := json.Unmarshal(data, &rec); err != nil {
+			return err
+		}
+		rec.InventoryConfigs = configs
 		updated, err := json.Marshal(rec)
 		if err != nil {
 			return err

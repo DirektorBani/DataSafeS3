@@ -20,6 +20,9 @@ spec:
         {{- if .Values.ingress.s3.host }}
         - {{ .Values.ingress.s3.host | quote }}
         {{- end }}
+        {{- if .Values.ingress.s3.wildcardHost }}
+        - {{ .Values.ingress.s3.wildcardHost | quote }}
+        {{- end }}
         {{- if and .Values.console.enabled .Values.ingress.console.host }}
         - {{ .Values.ingress.console.host | quote }}
         {{- end }}
@@ -27,6 +30,18 @@ spec:
   rules:
     {{- if .Values.ingress.s3.host }}
     - host: {{ .Values.ingress.s3.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "datasafes3.fullname" . }}-s3
+                port:
+                  name: s3
+    {{- end }}
+    {{- if .Values.ingress.s3.wildcardHost }}
+    - host: {{ .Values.ingress.s3.wildcardHost | quote }}
       http:
         paths:
           - path: /

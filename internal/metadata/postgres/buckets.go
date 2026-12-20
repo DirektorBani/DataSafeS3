@@ -11,19 +11,20 @@ import (
 const bucketSelect = `
 	SELECT COALESCE(storage_key, name), name, owner, COALESCE(owner_id,''), COALESCE(team_id,''), tenant_id, created_at, COALESCE(policy,''), lifecycle_rules, COALESCE(description,''),
 		versioning_enabled, versioning_suspended, object_lock_enabled, retention_days, COALESCE(retention_mode,''), COALESCE(storage_class,''),
-		COALESCE(visibility,''), max_size_bytes, max_objects, tags`
+		COALESCE(visibility,''), max_size_bytes, max_objects, tags, inventory_configs`
 
 func scanBucketRow(row interface{ Scan(dest ...any) error }) (metadata.BucketRecord, error) {
 	var rec metadata.BucketRecord
-	var lifecycle, tags []byte
+	var lifecycle, tags, inventory []byte
 	err := row.Scan(&rec.StorageKey, &rec.Name, &rec.Owner, &rec.OwnerID, &rec.TeamID, &rec.TenantID, &rec.CreatedAt, &rec.Policy, &lifecycle, &rec.Description,
 		&rec.Versioning, &rec.VersioningSuspended, &rec.ObjectLock, &rec.RetentionDays, &rec.RetentionMode, &rec.StorageClass,
-		&rec.Visibility, &rec.MaxSizeBytes, &rec.MaxObjects, &tags)
+		&rec.Visibility, &rec.MaxSizeBytes, &rec.MaxObjects, &tags, &inventory)
 	if err != nil {
 		return rec, err
 	}
 	_ = unmarshalJSON(lifecycle, &rec.LifecycleRules)
 	rec.Tags = jsonMap(tags)
+	_ = unmarshalJSON(inventory, &rec.InventoryConfigs)
 	return rec, nil
 }
 
@@ -276,6 +277,18 @@ func (s *Store) SetBucketPolicy(storageKey, policy string) error {
 func (s *Store) SetBucketLifecycle(storageKey string, rules []metadata.LifecycleRule) error {
 	data, _ := marshalJSON(rules)
 	tag, err := s.pool.Exec(context.Background(), `UPDATE buckets SET lifecycle_rules=$2 WHERE storage_key=$1`, storageKey, data)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return metadata.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) SetBucketInventory(storageKey string, configs []metadata.InventoryConfig) error {
+	data, _ := marshalJSON(configs)
+	tag, err := s.pool.Exec(context.Background(), `UPDATE buckets SET inventory_configs=$2 WHERE storage_key=$1`, storageKey, data)
 	if err != nil {
 		return err
 	}

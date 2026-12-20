@@ -170,17 +170,37 @@ func validateSessionToken(r *http.Request, creds Credentials) error {
 	return nil
 }
 
-// PresignURL returns a presigned URL for the given method.
+// PresignURL returns a path-style presigned URL for the given method.
 func (s *Signer) PresignURL(method, endpoint, bucket, key string, creds Credentials, expires time.Duration) (string, error) {
+	return s.PresignURLAddressed(method, endpoint, bucket, key, creds, expires, false)
+}
+
+// PresignURLAddressed signs a path-style or virtual-hosted URL. Virtual-hosted
+// URLs put the bucket in Host and the object key in the path so SigV4 matches
+// the request the server later verifies.
+func (s *Signer) PresignURLAddressed(method, endpoint, bucket, key string, creds Credentials, expires time.Duration, virtualHosted bool) (string, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil {
 		return "", err
 	}
-	path := "/" + bucket
-	if key != "" {
-		path += "/" + key
+	if virtualHosted {
+		host := u.Host
+		if host == "" {
+			host = u.Hostname()
+		}
+		u.Host = bucket + "." + host
+		if key != "" {
+			u.Path = "/" + key
+		} else {
+			u.Path = "/"
+		}
+	} else {
+		path := "/" + bucket
+		if key != "" {
+			path += "/" + key
+		}
+		u.Path = path
 	}
-	u.Path = path
 	now := time.Now().UTC()
 	amzDate := now.Format("20060102T150405Z")
 	dateStamp := now.Format("20060102")

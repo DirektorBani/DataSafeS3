@@ -35,7 +35,7 @@ export RCLONE_CONFIG_DST_REGION=us-east-1
 rclone sync src:photos dst:photos
 ```
 
-Path-style is required. Virtual-host buckets are not served.
+Path-style works without extra DNS. Virtual-hosted URLs need `STORAGE_S3_DOMAIN` and wildcard DNS; see [compatibility-datalake.md](compatibility-datalake.md).
 
 ## What the client copy does not bring across
 

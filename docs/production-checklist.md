@@ -8,6 +8,7 @@ Use this before a single-node install is the copy of record. The one-node shape 
 - The production Compose profile `tls` reads `fullchain.pem` and `privkey.pem` from `deploy/compose/production/certs`.
 - The Helm values file `values-production.yaml` turns Ingress TLS on. You create the certificate Secret.
 - S3 clients need the proxy's certificate, or they will fail TLS verification. Path-style URLs stay on.
+- Virtual-hosted URLs need `STORAGE_S3_DOMAIN`, wildcard DNS `*.s3.example.com`, and a certificate that covers that wildcard. The proxy must forward the original `Host` header. See [compatibility-datalake.md](compatibility-datalake.md).
 
 ## Credentials
 

@@ -22,7 +22,7 @@ Assemble **operator evidence** for RFP / InfoSec review: what is stored, who did
    POST /api/v1/inventory/jobs
    {"bucket":"backups","prefix":"prod/","format":"csv"}
    ```
-   Then `GET /api/v1/inventory/jobs/{id}/download`. Optional `dest_bucket` / `dest_key` writes the same CSV as an object. Cron/schedule is **501** in this release (manual only).
+   Then `GET /api/v1/inventory/jobs/{id}/download`. Optional `dest_bucket` / `dest_key` writes the same CSV as an object. `schedule` may be `manual`, `daily`, or `weekly`. Daily and weekly jobs also store an S3 Inventory configuration and write Parquet or CSV plus a manifest to the destination bucket.
 5. **Activity export** — Administration → Activity → Export CSV/JSON (same filters as the UI), or:
    ```http
    GET /api/v1/activity/export?format=csv&period=30d&bucket=backups

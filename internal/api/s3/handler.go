@@ -38,14 +38,25 @@ type Handler struct {
 	OnPresignDecrypt PresignDecryptHook
 	OnPublicRead     PublicReadHook
 	OnPresignBlocked PresignBlockedHook
+	// Domains are virtual-hosted base domains (STORAGE_S3_DOMAIN). Empty still
+	// accepts "<bucket>.localhost".
+	Domains []string
 }
 
 func NewHandler(svc *Service) *Handler {
-	return &Handler{Svc: svc}
+	return &Handler{Svc: svc, Domains: DomainsFromEnv()}
+}
+
+func (h *Handler) domains() []string {
+	if h != nil && len(h.Domains) > 0 {
+		return h.Domains
+	}
+	return DomainsFromEnv()
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/" || r.URL.Path == "" {
+	bucket, key, virtual := ResolveRequest(r, h.domains())
+	if !virtual && (r.URL.Path == "/" || r.URL.Path == "") {
 		switch r.Method {
 		case http.MethodGet:
 			h.listBuckets(w, r)
@@ -55,16 +66,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	path := strings.TrimPrefix(r.URL.Path, "/")
-	if path == "" {
+	if bucket == "" {
 		writeError(w, r, http.StatusBadRequest, "InvalidRequest", "invalid path")
 		return
-	}
-	parts := strings.SplitN(path, "/", 2)
-	bucket := parts[0]
-	key := ""
-	if len(parts) == 2 {
-		key = parts[1]
 	}
 
 	q := r.URL.Query()
@@ -95,6 +99,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				h.putBucketNotification(w, r, bucket)
 				return
 			}
+			if q.Has("inventory") {
+				h.putBucketInventory(w, r, bucket)
+				return
+			}
 			h.createBucket(w, r, bucket)
 		case http.MethodDelete:
 			if q.Has("encryption") {
@@ -107,6 +115,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if q.Has("notification") {
 				h.deleteBucketNotification(w, r, bucket)
+				return
+			}
+			if q.Has("inventory") {
+				h.deleteBucketInventory(w, r, bucket)
 				return
 			}
 			h.deleteBucket(w, r, bucket)
@@ -135,6 +147,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				h.getBucketPolicy(w, r, bucket)
 				return
 			}
+			if q.Has("inventory") {
+				h.getBucketInventory(w, r, bucket)
+				return
+			}
 			if q.Has("versions") {
 				h.listObjectVersions(w, r, bucket, q)
 				return
@@ -155,7 +171,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				h.deleteObjects(w, r, bucket)
 				return
 			}
-			writeError(w, r, http.StatusMethodNotAllowed, "MethodNotAllowed", "method not allowed")
+			h.postObject(w, r, bucket)
+			return
 		default:
 			writeError(w, r, http.StatusMethodNotAllowed, "MethodNotAllowed", "method not allowed")
 		}
@@ -182,6 +199,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch r.Method {
+	case http.MethodPost:
+		if q.Has("select") {
+			h.selectObjectContent(w, r, bucket, key)
+			return
+		}
+		writeError(w, r, http.StatusMethodNotAllowed, "MethodNotAllowed", "method not allowed")
+		return
 	case http.MethodPut:
 		if q.Has("tagging") {
 			h.putObjectTagging(w, r, bucket, key)

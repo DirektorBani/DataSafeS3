@@ -55,6 +55,8 @@ Pod работает от UID 65532, корневая файловая сист�
 
 PodDisruptionBudget включён (`maxUnavailable: 1`). NetworkPolicy и ServiceMonitor Prometheus выключены, пока их не включат.
 
+Virtual-hosted S3: задайте `storageServer.s3Domain` (например `s3.example.com`), `ingress.s3.host` и `ingress.s3.wildcardHost` (`*.s3.example.com`). Сертификат Ingress должен покрывать оба имени. Подробности: [compatibility-datalake.md](compatibility-datalake.md).
+
 ## Больше одного pod
 
 `values-ha.yaml` включает `cluster.enabled` и Postgres рядом. Метаданные в Postgres. У каждого pod свой PVC с байтами объектов, процесс копирует их соседям. `STORAGE_HA_ENABLED` выбирает одного писателя. Kafka и NATS не устанавливаются. `events.kafkaBrokers` или `events.natsURL` задают, только если нужен такой приёмник.

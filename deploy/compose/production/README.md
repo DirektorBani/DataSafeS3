@@ -17,6 +17,8 @@ Open `http://127.0.0.1:8080`, change the admin password, and finish setup. S3 is
 
 TLS: place `fullchain.pem` and `privkey.pem` in `deploy/compose/production/certs` and add `--profile tls`.
 
+Virtual-hosted S3: set `STORAGE_S3_DOMAIN` (for example `s3.example.com`), publish wildcard DNS `*.s3.example.com`, and use a certificate that covers the wildcard. Caddy forwards the original `Host` header. See [docs/compatibility-datalake.md](../../../docs/compatibility-datalake.md).
+
 Default images are `gitverse.ru/direktorbani/datasafe-storage-server:v1.7.0` and `gitverse.ru/direktorbani/datasafe-console:v1.7.0` (GitVerse registry, public). To use a mirror or a locally built image, set `DATASAFE_SERVER_IMAGE` and `DATASAFE_CONSOLE_IMAGE` in `.env`.
 
 Backups and the rest of the go-live list: [docs/production-checklist.md](../../../docs/production-checklist.md).

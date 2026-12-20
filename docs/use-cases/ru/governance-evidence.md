@@ -22,7 +22,7 @@
    POST /api/v1/inventory/jobs
    {"bucket":"backups","prefix":"prod/","format":"csv"}
    ```
-   Затем `GET /api/v1/inventory/jobs/{id}/download`. Опционально `dest_bucket` / `dest_key` кладут тот же CSV объектом. Cron/schedule в этом релизе — **501** (только manual).
+   Затем `GET /api/v1/inventory/jobs/{id}/download`. Опционально `dest_bucket` / `dest_key` кладут тот же CSV объектом. `schedule` может быть `manual`, `daily` или `weekly`. Daily и weekly также сохраняют конфигурацию S3 Inventory и пишут Parquet или CSV и манифест в бакет назначения.
 5. **Экспорт Activity** — Администрирование → Activity → Export CSV/JSON (те же фильтры, что в UI), или:
    ```http
    GET /api/v1/activity/export?format=csv&period=30d&bucket=backups

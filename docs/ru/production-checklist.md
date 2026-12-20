@@ -9,7 +9,8 @@ English: [production-checklist.md](../production-checklist.md).
 - Поставьте Caddy, другой обратный прокси или Ingress чарта перед консолью и S3 API.
 - Профиль `tls` production Compose читает `fullchain.pem` и `privkey.pem` из `deploy/compose/production/certs`.
 - `values-production.yaml` чарта включает TLS Ingress. Secret сертификата создаёте вы.
-- Клиентам S3 нужен сертификат прокси, иначе проверка TLS не пройдёт. Адресация остаётся path-style.
+- Клиентам S3 нужен сертификат прокси, иначе проверка TLS не пройдёт. Path-style URL остаются доступны.
+- Для virtual-hosted URL нужны `STORAGE_S3_DOMAIN`, wildcard DNS `*.s3.example.com` и сертификат на этот wildcard. Прокси должен передавать исходный заголовок `Host`. См. [compatibility-datalake.md](compatibility-datalake.md).
 
 ## Учётные данные
 

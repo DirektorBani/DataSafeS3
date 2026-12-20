@@ -8,6 +8,9 @@ data:
   STORAGE_ADDR: ":9000"
   STORAGE_DATA_DIR: {{ .Values.storageServer.dataDir | quote }}
   STORAGE_REGION: {{ .Values.storageServer.region | quote }}
+  {{- if .Values.storageServer.s3Domain }}
+  STORAGE_S3_DOMAIN: {{ .Values.storageServer.s3Domain | quote }}
+  {{- end }}
   STORAGE_LOG_LEVEL: {{ .Values.storageServer.logLevel | quote }}
   STORAGE_DEV: "false"
   STORAGE_METADATA_BACKEND: {{ include "datasafes3.metadataBackend" . | quote }}

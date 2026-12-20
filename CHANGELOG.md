@@ -2,6 +2,15 @@
 
 All notable changes to DataSafeS3 are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Virtual-hosted-style addressing.** Set `STORAGE_S3_DOMAIN` so `https://bucket.s3.example.com/key` and path-style URLs both work. SigV4 verifies the `Host` header. Presigned virtual-hosted URLs are supported. See [docs/compatibility-datalake.md](docs/compatibility-datalake.md).
+- **Browser PostObject.** `POST` `multipart/form-data` to a bucket validates the SigV4 policy (`expiration`, `eq`, `starts-with`, `content-length-range`, `bucket`, `key`) and honours `success_action_status` and `success_action_redirect`.
+- **Scheduled bucket inventory.** S3 Inventory configuration APIs and a leader-side Daily/Weekly scheduler write `manifest.json`, CSV, and Apache Parquet to the destination bucket.
+- **S3 Select.** `POST /{bucket}/{key}?select&select-type=2` returns event-stream `Records`, `Stats`, `Progress`, and `End` for SQL over CSV, JSON DOCUMENT/LINES, and Parquet, including gzip input.
+
 ## [1.7.2] - 2026-10-31
 
 A maintenance release. The GitVerse release page now carries the `.deb` and `.rpm` packages (1.7.1 had only their checksums).

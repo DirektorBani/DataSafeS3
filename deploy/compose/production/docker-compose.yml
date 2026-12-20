@@ -25,6 +25,7 @@ services:
       STORAGE_DEV: "false"
       STORAGE_METADATA_BACKEND: bolt
       STORAGE_LOG_LEVEL: info
+      STORAGE_S3_DOMAIN: ${STORAGE_S3_DOMAIN:-}
     ports:
       - "127.0.0.1:${S3_BIND_PORT:-9000}:9000"
     volumes:

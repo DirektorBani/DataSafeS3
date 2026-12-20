@@ -192,8 +192,8 @@ func TestInventoryRejectsCronSchedule(t *testing.T) {
 	req = authReq(http.MethodPost, "/api/v1/inventory/jobs", tok, jobBody)
 	rec = httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, req)
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("expected 501 got %d %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for unknown schedule got %d %s", rec.Code, rec.Body.String())
 	}
 }
 

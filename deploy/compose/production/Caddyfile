@@ -4,6 +4,9 @@
 
 # Public edge. /metrics is not forwarded.
 # TLS: set SITE_ADDRESS and mount a certificate, or use the tls-internal snippet below.
+# Virtual-hosted S3: point *.s3.example.com at this proxy, set STORAGE_S3_DOMAIN=s3.example.com
+# on storage-server, and keep the original Host header (Caddy reverse_proxy does this).
+# Path-style clients continue to use s3.example.com/bucket/key.
 :80 {
 	encode gzip
 
