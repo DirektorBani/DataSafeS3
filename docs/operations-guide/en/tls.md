@@ -25,7 +25,7 @@ TLS turns on when `STORAGE_TLS_ENABLED=true`, when cert and key files are set, o
 storage-cli tls init --mode internal-ca --hosts s3.example.com,127.0.0.1 \
   --out-dir /var/lib/datasafes3/tls --ca-dir /var/lib/datasafes3/cluster-certs \
   --env-file /etc/datasafes3/datasafes3.env
-# then restart, or: systemctl reload datasafes3
+# then restart, or send SIGHUP to the storage-server process
 curl --cacert /var/lib/datasafes3/cluster-certs/ca.pem https://s3.example.com:9000/healthz
 ```
 
@@ -57,7 +57,7 @@ curl --cacert /var/lib/datasafes3/cluster-certs/ca.pem https://s3.example.com:90
 
 Replacing the PEM files, or sending `SIGHUP`, loads the new certificate for new handshakes. The TCP listener is not closed. A bad file is logged and the previous certificate stays in use.
 
-The Linux unit accepts `systemctl reload datasafes3` (`SIGHUP`).
+Send `SIGHUP` to the process to reload (`kill -HUP <pid>`). Replacing the PEM files is enough when the file watcher is running.
 
 ## mTLS
 

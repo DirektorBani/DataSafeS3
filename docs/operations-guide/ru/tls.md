@@ -25,7 +25,7 @@ TLS включается при `STORAGE_TLS_ENABLED=true`, при заданн�
 storage-cli tls init --mode internal-ca --hosts s3.example.com,127.0.0.1 \
   --out-dir /var/lib/datasafes3/tls --ca-dir /var/lib/datasafes3/cluster-certs \
   --env-file /etc/datasafes3/datasafes3.env
-# затем перезапуск или: systemctl reload datasafes3
+# затем перезапуск или SIGHUP процессу storage-server
 curl --cacert /var/lib/datasafes3/cluster-certs/ca.pem https://s3.example.com:9000/healthz
 ```
 
@@ -57,7 +57,7 @@ curl --cacert /var/lib/datasafes3/cluster-certs/ca.pem https://s3.example.com:90
 
 Замена PEM или `SIGHUP` подхватывает новый сертификат для новых handshake. TCP-слушатель не закрывается. Ошибка чтения файла пишется в лог, прежний сертификат остаётся.
 
-Юнит Linux принимает `systemctl reload datasafes3` (`SIGHUP`).
+Отправьте процессу `SIGHUP` (`kill -HUP <pid>`). Если watcher файлов работает, достаточно заменить PEM.
 
 ## mTLS
 
