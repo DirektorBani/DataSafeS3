@@ -419,6 +419,26 @@ export function AdministratorSettings({
 
       <Card>
         <CardHeader>
+          <CardTitle className="text-base">{t("adminSettings:audit.title")}</CardTitle>
+          <CardDescription>{t("adminSettings:audit.description")}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <Label>{t("adminSettings:audit.wormBucket")}</Label>
+          <Input
+            value={draft.audit?.worm_bucket ?? ""}
+            onChange={(e) =>
+              onDraftChange({
+                ...draft,
+                audit: { ...draft.audit, worm_bucket: e.target.value },
+              })
+            }
+            placeholder="audit-worm"
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle className="text-base">{t("adminSettings:swagger.title")}</CardTitle>
           <CardDescription>{t("adminSettings:swagger.description")}</CardDescription>
         </CardHeader>

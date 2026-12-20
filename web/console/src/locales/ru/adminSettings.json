@@ -62,6 +62,11 @@
     "apiKey": "API-ключ (необязательно, заменяет basic auth)",
     "tlsVerify": "Проверка TLS"
   },
+  "audit": {
+    "title": "Защищённый от подмены аудит",
+    "description": "Подписанные контрольные точки можно копировать в бакет с Object Lock.",
+    "wormBucket": "Бакет WORM / Object Lock"
+  },
   "swagger": {
     "title": "Community API (Swagger)",
     "description": "Интерактивный OpenAPI-обозреватель Community Integration API.",

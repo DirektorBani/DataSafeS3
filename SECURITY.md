@@ -49,6 +49,10 @@ Release **v1.4.1** bumps the Go toolchain to **1.26.9** and `golang.org/x/text` 
 
 Go toolchain **1.26.10** closes [GO-2026-6809](https://pkg.go.dev/vuln/GO-2026-6809) (`crypto/x509`, traced via `webauthn.FinishLogin`). `golang.org/x/crypto` v0.58.0 and `go-ntlmssp` v0.1.1 close the findings reported against 1.7.0; the web console moves to `zod` 4.x and `react-router-dom` 7.18.x (`npm audit --omit=dev`: 0 findings). Images use Alpine 3.24 and no longer ship the `wget` package. Remaining `npm audit` findings are in development-only tooling (vite/esbuild dev server, Tailwind 3 build chain) and are not part of the shipped bundle. Details: [CHANGELOG](CHANGELOG.md).
 
+## Audit trail and evidence
+
+The Activity log is a SHA-256 hash chain. Signed checkpoints and the evidence-pack manifest use an Ed25519 key stored in the data directory (`audit-signing.ed25519`). `storage-cli audit verify` detects deleted, inserted, or modified rows. Native SIEM delivery uses Syslog RFC 5424 over TCP or TLS. Details: [administrator audit guide](docs/administrator-guide/en/audit.md).
+
 ## Community Edition scope
 
 All security features (HA, Object Lock, audit, STS MVP) ship under **Apache-2.0** with **no license gates**.

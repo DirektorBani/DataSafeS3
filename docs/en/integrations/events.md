@@ -30,9 +30,15 @@ The container image includes the static client `/usr/lib/datasafe/datasafe-kafka
 
 Setup, SASL, and the record shape: [Kafka](kafka.md).
 
+## SIEM (Syslog RFC 5424 / CEF / LEEF)
+
+Native SIEM delivery is a fourth outbox sink. It stays off until an address is set in **Settings → Event delivery** or `STORAGE_SIEM_ADDRESS`. Transport is TCP or TLS; TLS accepts a CA file and optional client certificate and key (mTLS). The syslog message is RFC 5424. The body is `rfc5424` key/value, ArcSight CEF, or LEEF 2.0, which MaxPatrol SIEM, KUMA, ELK, and Splunk can parse.
+
+Activity rows are also forwarded to the same collector when the sink is enabled. Metrics: `datasafe_siem_delivered_total`, `datasafe_siem_failed_total`, `datasafe_siem_retries_total`.
+
 ## Console
 
-**Settings → Event delivery** lists webhook, NATS, and Kafka. Each card shows status, queue depth, delivered and failed counts (the process counters `datasafe_events_delivered_total` and `datasafe_events_failed_total`), and the last error. Those delivered and failed counters live in process memory and reset to zero when storage-server restarts. The sentence about `STORAGE_KAFKA_BROKERS` is shown only while Kafka is disabled.
+**Settings → Event delivery** lists webhook, NATS, Kafka, and SIEM. Each card shows status, queue depth, delivered and failed counts (the process counters `datasafe_events_delivered_total` and `datasafe_events_failed_total`), and the last error. Those delivered and failed counters live in process memory and reset to zero when storage-server restarts. The sentence about `STORAGE_KAFKA_BROKERS` is shown only while Kafka is disabled.
 
 `GET /api/v1/events/delivery` reads that cache. It does not ping the broker. `POST /api/v1/events/test` inserts one outbox row. Both are administrator-only.
 

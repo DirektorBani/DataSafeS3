@@ -112,6 +112,12 @@ export function ActivityPage() {
 
   const [live, setLive] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [packing, setPacking] = useState(false);
+  const auditStatus = useQuery({
+    queryKey: ["audit-status"],
+    queryFn: () => api.auditStatus(),
+    refetchInterval: 15000,
+  });
   useEffect(() => {
     setLive(!activity.isFetching);
   }, [activity.isFetching, activity.dataUpdatedAt]);
@@ -134,6 +140,20 @@ export function ActivityPage() {
       toast.error(e instanceof Error ? e.message : t("activity:export.failed"));
     } finally {
       setExporting(false);
+    }
+  }
+  async function onEvidencePack() {
+    setPacking(true);
+    try {
+      await api.downloadEvidencePack({
+        bucket: bucketFilter || undefined,
+        period: period || "all",
+      });
+      toast.success(t("activity:evidence.done"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("activity:evidence.failed"));
+    } finally {
+      setPacking(false);
     }
   }
   const columns: ColumnDef<ActivityEvent>[] = useMemo(() => [
@@ -192,6 +212,15 @@ export function ActivityPage() {
             <Button
               variant="outline"
               size="sm"
+              onClick={() => void onEvidencePack()}
+              disabled={packing}
+            >
+              <Download className="h-4 w-4" />
+              {t("activity:evidence.button")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => activity.refetch()}
               disabled={activity.isFetching}
             >
@@ -201,6 +230,15 @@ export function ActivityPage() {
           </div>
         }
       />
+
+      {auditStatus.data && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          {t("activity:chain.status", {
+            seq: auditStatus.data.seq,
+            checkpoints: auditStatus.data.checkpoints,
+          })}
+        </p>
+      )}
 
       <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-2">

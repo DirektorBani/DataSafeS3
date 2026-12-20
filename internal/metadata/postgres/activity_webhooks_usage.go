@@ -2,127 +2,12 @@ package postgres
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"time"
 
 	"github.com/DirektorBani/datasafe/internal/metadata"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
-
-func (s *Store) AppendActivity(rec metadata.ActivityRecord) error {
-	if rec.Timestamp.IsZero() {
-		rec.Timestamp = time.Now().UTC()
-	}
-	if rec.ID == "" {
-		rec.ID = fmt.Sprintf("%d", rec.Timestamp.UnixNano())
-	}
-	_, err := s.pool.Exec(context.Background(), `
-		INSERT INTO audit_logs (id, ts, username, action, resource_type, resource_name, ip_address)
-		VALUES ($1,$2,$3,$4,$5,$6,$7)
-		ON CONFLICT (id) DO NOTHING`,
-		rec.ID, rec.Timestamp, rec.User, rec.Action, rec.ResourceType, rec.ResourceName, rec.IPAddress)
-	return err
-}
-
-func (s *Store) ListActivity(f metadata.ActivityFilter) (metadata.ActivityListResult, error) {
-	if f.Limit <= 0 {
-		f.Limit = 50
-	}
-	var since time.Time
-	switch f.Period {
-	case "24h":
-		since = time.Now().UTC().Add(-24 * time.Hour)
-	case "7d":
-		since = time.Now().UTC().Add(-7 * 24 * time.Hour)
-	case "30d":
-		since = time.Now().UTC().Add(-30 * 24 * time.Hour)
-	}
-	q := `SELECT id, ts, COALESCE(username,''), action, COALESCE(resource_type,''), COALESCE(resource_name,''), COALESCE(ip_address,'')
-		FROM audit_logs WHERE 1=1`
-	var args []any
-	n := 1
-	if !since.IsZero() {
-		q += fmt.Sprintf(` AND ts >= $%d`, n)
-		args = append(args, since)
-		n++
-	}
-	if f.LimitUser != "" {
-		q += fmt.Sprintf(` AND username = $%d`, n)
-		args = append(args, f.LimitUser)
-		n++
-	}
-	if f.User != "" {
-		q += fmt.Sprintf(` AND username = $%d`, n)
-		args = append(args, f.User)
-		n++
-	}
-	if f.Action != "" {
-		q += fmt.Sprintf(` AND action = $%d`, n)
-		args = append(args, f.Action)
-		n++
-	}
-	if f.IP != "" {
-		q += fmt.Sprintf(` AND ip_address = $%d`, n)
-		args = append(args, f.IP)
-		n++
-	}
-	fetchLimit := f.Limit + f.Offset
-	if fetchLimit < 5000 {
-		fetchLimit = 5000
-	}
-	if fetchLimit > 100_000 {
-		fetchLimit = 100_000
-	}
-	q += fmt.Sprintf(` ORDER BY ts DESC LIMIT %d`, fetchLimit)
-	rows, err := s.pool.Query(context.Background(), q, args...)
-	if err != nil {
-		return metadata.ActivityListResult{}, err
-	}
-	defer rows.Close()
-	var all []metadata.ActivityRecord
-	for rows.Next() {
-		var rec metadata.ActivityRecord
-		if err := rows.Scan(&rec.ID, &rec.Timestamp, &rec.User, &rec.Action, &rec.ResourceType, &rec.ResourceName, &rec.IPAddress); err != nil {
-			return metadata.ActivityListResult{}, err
-		}
-		if f.Bucket != "" && rec.ResourceType == "bucket" && rec.ResourceName != f.Bucket {
-			continue
-		}
-		if f.Bucket != "" && rec.ResourceType == "object" && !strings.HasPrefix(rec.ResourceName, f.Bucket+"/") {
-			continue
-		}
-		if f.Search != "" {
-			hay := strings.ToLower(rec.User + " " + rec.Action + " " + rec.ResourceName + " " + rec.ResourceType)
-			if !strings.Contains(hay, strings.ToLower(f.Search)) {
-				continue
-			}
-		}
-		all = append(all, rec)
-	}
-	total := len(all)
-	if f.Offset >= total {
-		return metadata.ActivityListResult{Events: []metadata.ActivityRecord{}, Total: total}, nil
-	}
-	end := f.Offset + f.Limit
-	if end > total {
-		end = total
-	}
-	return metadata.ActivityListResult{Events: all[f.Offset:end], Total: total}, nil
-}
-
-// PurgeActivityBefore deletes audit_logs rows older than cutoff.
-func (s *Store) PurgeActivityBefore(cutoff time.Time) (int, error) {
-	if cutoff.IsZero() {
-		return 0, nil
-	}
-	tag, err := s.pool.Exec(context.Background(), `DELETE FROM audit_logs WHERE ts < $1`, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	return int(tag.RowsAffected()), nil
-}
 
 func (s *Store) PutWebhook(rec metadata.WebhookRecord) error {
 	events, _ := marshalJSON(rec.Events)

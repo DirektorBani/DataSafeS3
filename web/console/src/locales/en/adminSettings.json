@@ -62,6 +62,11 @@
     "apiKey": "API key (optional, overrides basic auth)",
     "tlsVerify": "TLS verify"
   },
+  "audit": {
+    "title": "Tamper-evident audit",
+    "description": "Signed checkpoints can be copied into a designated Object Lock bucket.",
+    "wormBucket": "WORM / Object Lock bucket"
+  },
   "swagger": {
     "title": "Community API (Swagger)",
     "description": "Interactive OpenAPI explorer for the Community Integration API.",

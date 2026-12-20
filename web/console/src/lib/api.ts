@@ -102,12 +102,38 @@ export type CreatedKey = AccessKey & { secret_key: string };
 
 export type ActivityEvent = {
   id: string;
+  seq?: number;
   timestamp: string;
   user: string;
   action: string;
   resource_type: string;
   resource_name: string;
   ip_address: string;
+  prev_hash?: string;
+  hash?: string;
+};
+
+export type SIEMSettings = {
+  enabled: boolean;
+  address?: string;
+  protocol?: string;
+  format?: string;
+  tls_ca_file?: string;
+  tls_cert_file?: string;
+  tls_key_file?: string;
+  hostname?: string;
+  app_name?: string;
+  env_locked?: boolean;
+};
+
+export type AuditStatus = {
+  seq: number;
+  hash: string;
+  count: number;
+  checkpoints: number;
+  public_key: string;
+  worm_bucket?: string;
+  siem_enabled?: boolean;
 };
 
 export type UsageSummary = {
@@ -376,6 +402,12 @@ export type SystemConfig = {
   mfa?: MFASettings;
   cluster?: ClusterConfig;
   logging?: LoggingConfig;
+  siem?: SIEMSettings;
+  audit?: {
+    worm_bucket?: string;
+    checkpoint_interval?: string;
+    checkpoint_every?: number;
+  };
 };
 
 export type ExternalS3Config = {
@@ -1470,6 +1502,41 @@ export const api = {
     const qs = q.toString();
     await downloadAuthenticated(`/activity/export?${qs}`, `activity-export.${params?.format ?? "csv"}`);
   },
+
+  auditStatus: () => fetchJSON<AuditStatus>("/audit/status"),
+  auditVerify: () =>
+    fetchJSON<{ ok: boolean; records: number; findings?: Array<{ kind: string; message: string }> }>(
+      "/audit/verify"
+    ),
+  downloadEvidencePack: async (body?: { bucket?: string; prefix?: string; period?: string }) => {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    const token = getToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const res = await fetch(`${API_BASE}/evidence-pack`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body ?? { period: "all" }),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new ApiError(text || res.statusText, res.status);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `evidence-pack-${new Date().toISOString().replace(/[:.]/g, "")}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+  getSIEMSettings: () => fetchJSON<SIEMSettings>("/siem/settings"),
+  putSIEMSettings: (body: SIEMSettings) =>
+    fetchJSON<{ ok: boolean }>("/siem/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  testSIEM: () => fetchJSON<{ ok: boolean }>("/siem/test", { method: "POST" }),
 
   listInventoryJobs: (limit?: number) => {
     const q = limit != null ? `?limit=${encodeURIComponent(String(limit))}` : "";

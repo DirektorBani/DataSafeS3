@@ -42,6 +42,14 @@ func main() {
 	}
 	cfg := loadConfig()
 	switch args[0] {
+	case "audit":
+		if err := runAudit(args[1:]); err != nil {
+			fail(err)
+		}
+	case "evidence-pack":
+		if err := runEvidencePack(args[1:]); err != nil {
+			fail(err)
+		}
 	case "migrate":
 		if err := runMigrate(args[1:]); err != nil {
 			fail(err)
@@ -142,12 +150,18 @@ Commands:
   migrate from-minio        Copy buckets from a MinIO-compatible source
   migrate from-minio iam    Import MinIO users, groups, and policies
   scrub status|run|verify   Bit-rot scrubber status, manual run, signed bucket report
+  audit verify              Verify the activity hash chain and checkpoints
+  audit checkpoint          Emit a signed audit checkpoint
+  evidence-pack             Download a signed evidence pack zip
 
 Environment:
   DATASAFE_ENDPOINT    Default http://127.0.0.1:9000 (alias: S3FORK_ENDPOINT)
   DATASAFE_ACCESS_KEY  Default datasafe (alias: S3FORK_ACCESS_KEY)
   DATASAFE_SECRET_KEY  Default datasafesecret (alias: S3FORK_SECRET_KEY)
   DATASAFE_REGION      Default us-east-1 (alias: S3FORK_REGION)
+  DATASAFE_ADMIN_TOKEN Admin JWT for audit and evidence-pack
+  DATASAFE_ADMIN_USER  Default admin
+  DATASAFE_ADMIN_PASSWORD Default admin
 `)
 }
 

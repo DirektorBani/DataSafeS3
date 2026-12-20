@@ -30,9 +30,15 @@ Kafka необязательна. Задайте `STORAGE_KAFKA_BROKERS` спи�
 
 Настройка, SASL и форма записи: [Kafka](kafka.md).
 
+## SIEM (Syslog RFC 5424 / CEF / LEEF)
+
+Встроенная доставка в SIEM — четвёртый sink outbox. Она выключена, пока не задан адрес в **Настройки → Доставка событий** или `STORAGE_SIEM_ADDRESS`. Транспорт — TCP или TLS; для TLS можно указать CA и необязательные клиентские сертификат и ключ (mTLS). Сообщение — RFC 5424. Тело: ключ/значение `rfc5424`, ArcSight CEF или LEEF 2.0, которые разбирают MaxPatrol SIEM, KUMA, ELK и Splunk.
+
+Строки Activity тоже уходят на тот же коллектор, пока sink включён. Метрики: `datasafe_siem_delivered_total`, `datasafe_siem_failed_total`, `datasafe_siem_retries_total`.
+
 ## Консоль
 
-**Настройки → Доставка событий** показывает webhook, NATS и Kafka. На карточке: статус, глубина очереди, счётчики доставленных и ошибок (процессные счётчики `datasafe_events_delivered_total` и `datasafe_events_failed_total`) и последняя ошибка. Счётчики доставленных и ошибок живут в памяти процесса и сбрасываются в ноль при перезапуске storage-server. Фраза про `STORAGE_KAFKA_BROKERS` видна только пока Kafka выключена.
+**Настройки → Доставка событий** показывает webhook, NATS, Kafka и SIEM. На карточке: статус, глубина очереди, счётчики доставленных и ошибок (процессные счётчики `datasafe_events_delivered_total` и `datasafe_events_failed_total`) и последняя ошибка. Счётчики доставленных и ошибок живут в памяти процесса и сбрасываются в ноль при перезапуске storage-server. Фраза про `STORAGE_KAFKA_BROKERS` видна только пока Kafka выключена.
 
 `GET /api/v1/events/delivery` читает этот кэш и не опрашивает брокер. `POST /api/v1/events/test` вставляет одну строку outbox. Оба вызова только для администратора.
 

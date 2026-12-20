@@ -131,7 +131,25 @@
     "sinks": {
       "kafka": "Kafka",
       "nats": "NATS",
-      "webhook": "Webhooks"
+      "webhook": "Webhooks",
+      "siem": "SIEM"
+    },
+    "siem": {
+      "title": "Native SIEM sink",
+      "enable": "Enable Syslog delivery",
+      "address": "Collector address (host:port)",
+      "protocol": "Transport",
+      "format": "Format",
+      "ca": "TLS CA file",
+      "cert": "Client certificate (mTLS)",
+      "key": "Client key (mTLS)",
+      "hint": "RFC 5424 over TCP or TLS. CEF and LEEF payloads work with MaxPatrol SIEM, KUMA, ELK, and Splunk.",
+      "save": "Save SIEM settings",
+      "saved": "SIEM settings saved",
+      "saveFailed": "Could not save SIEM settings",
+      "test": "Send test event",
+      "testOk": "Test event delivered",
+      "testFailed": "Test event failed"
     }
   },
   "sharing": {

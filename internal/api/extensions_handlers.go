@@ -67,6 +67,7 @@ func (s *Server) handlePutSystemConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	observability.GlobalSinkManager().Reconfigure(cfg.Logging)
+	s.syncSIEMSink()
 	s.logActivity(r, metadata.ActionSettingsChanged, "system", "config")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

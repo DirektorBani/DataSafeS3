@@ -1,59 +1,60 @@
 **[English](../en/governance-evidence.md)** | Русский
 
-# Пакет доказательств управления данными (чеклист оператора)
+# Пакет доказательств (чеклист оператора)
 
-Соберите **операторские доказательства** для RFP / ИБ: что лежит в хранилище, кто что делал, и что сейчас защищает Object Lock.
+Соберите **доказательства для оператора** к RFP / проверке ИБ: что хранится, кто что сделал и что сейчас защищает Object Lock.
 
-> Это **не** сертифицированный compliance (ISO/SOC как продукт), **не** AWS S3 Inventory + Athena и **не** WORM-журнал самого activity trail.
+Журнал activity — хеш-цепочка SHA-256 с подписанными контрольными точками. Одна кнопка в консоли, `POST /api/v1/evidence-pack` или `storage-cli evidence-pack` пишет zip, у которого `manifest.json` подписан ключом Ed25519 сервера.
 
-## Предусловия
+## Предварительные условия
 
-- Роль администратора в консоли (или Admin API JWT / API token с admin)
-- Контрольный бакет с Object Lock / retention (см. [immutable backup](immutable-backup.md))
-- Опционально: `STORAGE_ACTIVITY_RETENTION_DAYS` (по умолчанию **90**; `0` — без GC старых записей activity)
+- Роль admin в консоли (или JWT Admin API / API-токен с областью admin)
+- Контрольный бакет с Object Lock / retention (см. [неизменяемый бэкап](immutable-backup.md))
+- По желанию: `STORAGE_ACTIVITY_RETENTION_DAYS` (по умолчанию **90**; `0` отключает GC старых строк activity)
+- По желанию: `STORAGE_AUDIT_WORM_BUCKET`, чтобы контрольные точки копировались в бакет с Object Lock
 
 ## Чеклист (один рабочий день)
 
-1. **Включите Lock** на контрольном бакете (консоль → бакет → Настройки, или Admin `PUT /api/v1/settings/buckets/{name}`).
+1. **Включите Lock** на контрольном бакете (консоль → бакет → Настройки или Admin `PUT /api/v1/settings/buckets/{name}`).
 2. **Загрузите** тестовый объект; при необходимости задайте retention объекта через Admin API.
 3. **Попробуйте удалить** — ожидайте HTTP 403 и строку Activity `object_delete_blocked` (Admin JSON delete **и** S3 SigV4 `DeleteObject`).
-4. **Состав хранения (CSV)** — Настройки бакета → *Состав хранения*, или:
-   ```http
-   POST /api/v1/inventory/jobs
-   {"bucket":"backups","prefix":"prod/","format":"csv"}
-   ```
-   Затем `GET /api/v1/inventory/jobs/{id}/download`. Опционально `dest_bucket` / `dest_key` кладут тот же CSV объектом. Cron/schedule в этом релизе — **501** (только manual).
-5. **Экспорт Activity** — Администрирование → Activity → Export CSV/JSON (те же фильтры, что в UI), или:
-   ```http
-   GET /api/v1/activity/export?format=csv&period=30d&bucket=backups
-   ```
-   Сам экспорт пишется как `activity_exported`.
-6. **Папка для аудитора:** inventory CSV + activity CSV/JSON + скрин/JSON настроек Lock.
+4. **Проверьте цепочку** — `storage-cli audit verify` или `GET /api/v1/audit/verify`.
+5. **Состав хранения (CSV)** — Настройки бакета → *Состав хранения*, или inventory jobs API.
+6. **Экспорт Activity** — Администрирование → Activity → Export CSV/JSON.
+7. **Подписанный пакет доказательств** — Activity → **Пакет доказательств**, или `POST /api/v1/evidence-pack`, или `storage-cli evidence-pack`.
 
-### Скрипт-помощник (Windows PowerShell)
+В zip:
+
+- `audit/activity.json` — экспорт activity с хеш-цепочкой
+- `audit/checkpoints.json` — подписанные контрольные точки
+- `inventory/snapshot.csv` — снимок состава бакета
+- `lock/retention.json` — конфигурация Object Lock / retention
+- `sbom/reference.json` — ссылка на SBOM (`https://gitverse.ru/DirektorBani/DataSafeS3/releases`)
+- `manifest.json` и `manifest.sig` — SHA-256 каждого файла и подпись Ed25519
+
+### Вспомогательный скрипт (Windows PowerShell)
 
 ```powershell
-# Host PowerShell — на работающем storage-server
 $BaseUrl = "http://127.0.0.1:9000"
 $tok = (Invoke-RestMethod -Method POST "$BaseUrl/api/v1/admin/login" `
   -ContentType "application/json" -Body '{"username":"admin","password":"admin"}').token
 .\scripts\collect-evidence-pack.ps1 -BaseUrl $BaseUrl -Token $tok -Bucket backups -Prefix "prod/" -Period 30d
 ```
 
-Создаёт `evidence-pack-<timestamp>/` и `.zip` (inventory + activity + settings бакета + README).
+Подписанный пакет в один шаг: `POST /api/v1/evidence-pack`. Скрипт PowerShell по-прежнему собирает папку из прежних endpoint экспорта.
 
-## Колонки CSV (inventory)
+## Столбцы CSV (inventory)
 
 `bucket`, `key`, `size`, `last_modified`, `storage_class`, `version_id`, `object_lock_enabled`, `bucket_retention_days`, `retention_mode`, `retention_until`, `legal_hold`
 
-Лимит: **100 000** объектов на job (`truncated: true`, если больше). Jobs в памяти до рестарта процесса; копии в dest-бакете остаются на диске.
+Жёсткий потолок: **100 000** объектов на задание.
 
 ## Хранение журнала activity
 
-Раз в час (и один раз при старте процесса) GC удаляет записи старше `STORAGE_ACTIVITY_RETENTION_DAYS` (Bolt и Postgres). По умолчанию 90 дней. Это гигиена диска, **не** immutable audit storage — для долгого хранения выгружайте экспорт в SIEM.
+Почасовой GC удаляет activity старше `STORAGE_ACTIVITY_RETENTION_DAYS` только после подписанной контрольной точки, покрывающей эти строки. По умолчанию 90 дней. Для долгого хранения вне узла сохраняйте экспорты или включите приёмник SIEM.
 
-## Связанные материалы
+## См. также
 
-- [Immutable backup](immutable-backup.md)
+- [Неизменяемый бэкап](immutable-backup.md)
 - [Аудит / Activity](../../administrator-guide/ru/audit.md)
 - ADR-0004 Inventory jobs

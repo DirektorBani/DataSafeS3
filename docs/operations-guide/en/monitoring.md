@@ -48,6 +48,14 @@ Example alerts are `deploy/docker/prometheus/alerts.yml`. Compose mounts the fil
 | `DataSafeEventDroppedIncreasing` | `datasafe_events_dropped_total{reason="pending_cap"}` increased during the last 10 minutes |
 | `DataSafeKMSUnavailable` | `datasafe_kms_available` stays 0 for 1 minute. The series is published only while Vault Transit is enabled |
 
+## SIEM delivery
+
+| Metric | Meaning |
+|--------|---------|
+| `datasafe_siem_delivered_total` | Syslog frames written to the collector |
+| `datasafe_siem_failed_total` | Failed delivery attempts |
+| `datasafe_siem_retries_total` | Attempts made after a previous failure |
+
 ## KMS
 
 The overview row **KMS** uses the same dashboard files. An idle node that has not enabled Vault does not publish `datasafe_kms_available`, the request histogram, or the cache counters. Scrape each node so `instance` is that node.

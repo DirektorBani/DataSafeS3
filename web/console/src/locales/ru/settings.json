@@ -131,7 +131,25 @@
     "sinks": {
       "kafka": "Kafka",
       "nats": "NATS",
-      "webhook": "Вебхуки"
+      "webhook": "Вебхуки",
+      "siem": "SIEM"
+    },
+    "siem": {
+      "title": "Встроенный приёмник SIEM",
+      "enable": "Включить доставку Syslog",
+      "address": "Адрес коллектора (host:port)",
+      "protocol": "Транспорт",
+      "format": "Формат",
+      "ca": "Файл TLS CA",
+      "cert": "Клиентский сертификат (mTLS)",
+      "key": "Клиентский ключ (mTLS)",
+      "hint": "RFC 5424 по TCP или TLS. Полезные нагрузки CEF и LEEF подходят для MaxPatrol SIEM, KUMA, ELK и Splunk.",
+      "save": "Сохранить настройки SIEM",
+      "saved": "Настройки SIEM сохранены",
+      "saveFailed": "Не удалось сохранить настройки SIEM",
+      "test": "Отправить тестовое событие",
+      "testOk": "Тестовое событие доставлено",
+      "testFailed": "Тестовое событие не доставлено"
     }
   },
   "sharing": {
