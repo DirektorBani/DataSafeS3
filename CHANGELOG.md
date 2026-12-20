@@ -2,32 +2,41 @@
 
 All notable changes to DataSafeS3 are documented in this file.
 
-## [Unreleased]
+## [2.0.0] - 2026-12-20
+
+`VERSION` is **2.0.0**. This commit does not push the git tag. Images, the Helm chart, and the Linux packages are published when the GitVerse release workflow runs on `v2.0.0`. Images are not signed; verify them by digest, see [SECURITY.md](SECURITY.md).
 
 ### Security
 
-- **Go 1.26.12** (`go.mod`, Dockerfiles, CI). `govulncheck` reports net/http and mime/multipart advisories in Go 1.26.10, including `ParseMultipartForm` on the new PostObject path. `github.com/andybalholm/brotli` is v1.2.7 so Parquet inventory does not pull GO-2026-6888.
+- **Go 1.26.12** (`go.mod`, Dockerfiles, CI). `govulncheck` reports net/http and mime/multipart advisories in Go 1.26.10, including `ParseMultipartForm` on the new PostObject path. `github.com/andybalholm/brotli` is v1.2.7 so Parquet inventory does not pull GO-2026-6888. `github.com/klauspost/compress` is v1.20.2 to close GO-2026-6865. `golang.org/x/net` is v0.64.0 to close GO-2026-7051 on the ACME certificate path.
 
 ### Added
 
-- Full S3 Lifecycle: noncurrent expiration (`NewerNoncurrentVersions`), expired delete markers, abort incomplete multipart uploads, Hot/Warm/Cold transitions, and prefix/tag/`And`/size filters. The worker runs on the cluster leader, honours Object Lock, supports `STORAGE_LIFECYCLE_DRY_RUN`, and publishes Prometheus metrics.
-- Console lifecycle editor and an **Immutable Backup Bucket** wizard (versioning, Object Lock, recommended lifecycle, backup-tool policy template).
-- Compatibility tests and guides for Veeam v12, pgBackRest, restic/Kopia, and ClickHouse S3 disks.
-- **Data integrity (v2.0.0 Feature 2).** PUT records SHA-256 and CRC64NVME of stored bytes. A rate-limited background scrubber recomputes those checksums (ETag/MD5 for objects written before this change). Optional GET verification is a server or bucket setting. After a mismatch the server tries erasure reconstruction or an HA peer copy; a single filesystem copy is marked quarantined. Admin API, `storage-cli scrub`, Console (**Settings → Integrity**, bucket verify), `datasafe_scrub_*` metrics, Grafana panels, and HMAC-signed bucket verification reports. Details: [docs/operations-guide/en/data-integrity.md](docs/operations-guide/en/data-integrity.md).
-- **Tamper-evident activity log.** Each Activity row is sealed into a SHA-256 hash chain (`seq`, `prev_hash`, `hash`). Appends are serialized on Bolt and Postgres. The server emits signed Ed25519 checkpoint manifests and can copy them into `STORAGE_AUDIT_WORM_BUCKET`. `storage-cli audit verify` checks chain continuity, checkpoint signatures, and detects deletion, insertion, or modification.
+- **S3 Lifecycle and immutable backup profiles.** Noncurrent expiration (`NewerNoncurrentVersions`), expired delete markers, abort incomplete multipart uploads, Hot/Warm/Cold transitions, and prefix/tag/`And`/size filters. The worker runs on the cluster leader, honours Object Lock, supports `STORAGE_LIFECYCLE_DRY_RUN`, and publishes Prometheus metrics. Console lifecycle editor and an **Immutable Backup Bucket** wizard. Compatibility tests and guides for Veeam v12, pgBackRest, restic/Kopia, and ClickHouse S3 disks.
+- **Data integrity.** PUT records SHA-256 and CRC64NVME of stored bytes. A rate-limited background scrubber recomputes those checksums (ETag/MD5 for objects written before this change). Optional GET verification is a server or bucket setting. After a mismatch the server tries erasure reconstruction or an HA peer copy; a single filesystem copy is marked quarantined. Admin API, `storage-cli scrub`, Console (**Settings → Integrity**, bucket verify), `datasafe_scrub_*` metrics, Grafana panels, and HMAC-signed bucket verification reports. Details: [docs/operations-guide/en/data-integrity.md](docs/operations-guide/en/data-integrity.md).
+- **Tamper-evident activity log.** Each Activity row is sealed into a SHA-256 hash chain (`seq`, `prev_hash`, `hash`), including the mTLS client certificate CN and SAN when present. Appends are serialized on Bolt and Postgres. The server emits signed Ed25519 checkpoint manifests and can copy them into `STORAGE_AUDIT_WORM_BUCKET`. `storage-cli audit verify` checks chain continuity, checkpoint signatures, and detects deletion, insertion, or modification.
 - **Native SIEM sinks.** Syslog RFC 5424 over TCP and TLS (optional mTLS) with `rfc5424`, CEF, and LEEF payloads for MaxPatrol SIEM, KUMA, ELK, and Splunk. Configured by `STORAGE_SIEM_*` and **Settings → Event delivery**. Prometheus: `datasafe_siem_delivered_total`, `datasafe_siem_failed_total`, `datasafe_siem_retries_total`.
 - **Signed evidence pack.** `POST /api/v1/evidence-pack`, the Activity **Evidence pack** button, and `storage-cli evidence-pack` write a zip with the activity chain, checkpoints, inventory snapshot, Object Lock configuration, SBOM reference, and a signed manifest.
-- Native TLS and optional mTLS on the S3 API and the optional console/admin listener: TLS 1.2/1.3, PEM files with hot-reload on file change or `SIGHUP`, internal CA issuance via `internal/cluster/pki`, ACME (Let's Encrypt or a custom directory URL), and client certificate CN/SAN in request logs and audit rows.
+- **Native TLS and optional mTLS** on the S3 API and the optional console/admin listener: TLS 1.2/1.3, PEM files with hot-reload on file change or `SIGHUP`, internal CA issuance via `internal/cluster/pki`, ACME (Let's Encrypt or a custom directory URL), and client certificate CN/SAN in request logs and audit rows.
 - `storage-cli tls init` generates self-signed or internal-CA certificates, validates provided PEM files, writes TLS environment variables, and prints a verification checklist.
-- GOST-TLS reverse-proxy profile in `deploy/gost-tls` (nginx, stunnel, Compose, Helm overlay) with CryptoPro / Lissi / OpenSSL GOST engine plug-in points. Native Go TLS remains RSA/ECDSA; GOST suites terminate on the external proxy.
-- Console security posture shows TLS status in Russian and English.
+- **GOST-TLS reverse-proxy profile** in `deploy/gost-tls` (nginx, stunnel, Compose, Helm overlay) with CryptoPro / Lissi / OpenSSL GOST engine plug-in points. Native Go TLS remains RSA/ECDSA; GOST suites terminate on the external proxy. Console security posture shows TLS status in Russian and English.
+- **S3 bucket replication.** Standard `PutBucketReplication` / `GetBucketReplication` / `DeleteBucketReplication` (`?replication`). `x-amz-replication-status` (`PENDING`, `COMPLETED`, `FAILED`, `REPLICA`) on HeadObject and GetObject. RPO metrics (`datasafe_replication_rpo_seconds`), console indicators, and `storage-cli replication diff|repair|failback`.
 - **Virtual-hosted-style addressing.** Set `STORAGE_S3_DOMAIN` so `https://bucket.s3.example.com/key` and path-style URLs both work. SigV4 verifies the `Host` header. Presigned virtual-hosted URLs are supported. See [docs/compatibility-datalake.md](docs/compatibility-datalake.md).
 - **Browser PostObject.** `POST` `multipart/form-data` to a bucket validates the SigV4 policy (`expiration`, `eq`, `starts-with`, `content-length-range`, `bucket`, `key`) and honours `success_action_status` and `success_action_redirect`.
 - **Scheduled bucket inventory.** S3 Inventory configuration APIs and a leader-side Daily/Weekly scheduler write `manifest.json`, CSV, and Apache Parquet to the destination bucket.
 - **S3 Select.** `POST /{bucket}/{key}?select&select-type=2` returns event-stream `Records`, `Stats`, `Progress`, and `End` for SQL over CSV, JSON DOCUMENT/LINES, and Parquet, including gzip input.
-- **Production multi-node erasure coding.** Configurable Reed-Solomon schemes `2+1`, `4+2`, `6+2`, and `8+4` per pool; placement rings; peer shard transport with token or mTLS; write/read quorum; degraded-mode reads and writes; background and triggered heal; per-shard SHA-256 bit-rot detection; online pool expansion and rebalance (`storage-cli erasure status|heal|rebalance|expand`).
-- Prometheus pool metrics, Grafana cluster dashboard panels, console Cluster erasure status (English and Russian), Helm `values-erasure.yaml`, and Compose `docker-compose.erasure-multinode.yml`.
-- Chaos tests for drive and node loss up to the parity limit, concurrent I/O during failure, recovery heal, expansion, and rebalance.
+- **Production multi-node erasure coding.** Configurable Reed-Solomon schemes `2+1`, `4+2`, `6+2`, and `8+4` per pool; placement rings; peer shard transport with token or mTLS; write/read quorum; degraded-mode reads and writes; background and triggered heal; per-shard SHA-256 bit-rot detection; online pool expansion and rebalance (`storage-cli erasure status|heal|rebalance|expand`). Prometheus pool metrics, Grafana cluster dashboard panels, console Cluster erasure status (English and Russian), Helm `values-erasure.yaml`, and Compose `docker-compose.erasure-multinode.yml`. Chaos tests cover drive and node loss up to the parity limit, concurrent I/O during failure, recovery heal, expansion, and rebalance.
+
+### Changed
+
+- Postgres migrations for this release are numbered `031`–`035` (`object_integrity`, `audit_chain`, `audit_client_cert`, `bucket_replication`, `bucket_inventory`).
+- The bit-rot scrubber heals a production erasure object by reconstructing shards and rewriting a checksum-matching copy.
+- Installers, Compose, Helm charts, and documentation pins default to `v2.0.0`.
+
+### Fixed
+
+- **1.7.0 changelog.** The 1.7.0 notes claimed cosign image signing. Release images are unsigned; verify them by digest, as 1.7.1 already recorded.
+- Roadmap and changelog links that pointed at the retired `.github/workflows/publish-main.yml` now point at `.gitverse/workflows/release.yaml`.
 
 ## [1.7.2] - 2026-10-31
 
@@ -98,7 +107,7 @@ The PowerShell flow on Windows, the `.cmd` helper on Russian Windows, HA with Va
 
 ### Changed
 
-- **Release images are multi-arch.** On a `v*` tag, `release.yml` builds `linux/amd64` and `linux/arm64` with BuildKit `--provenance=mode=max` and `--sbom=true`, signs with cosign, and pushes the Helm chart to `oci://ghcr.io/direktorbani/charts`. The workflow does not run on this branch.
+- **Release images are multi-arch.** On a `v*` tag the release workflow builds `linux/amd64` and `linux/arm64`. Images are not signed (no cosign); verify them by digest, see [SECURITY.md](SECURITY.md).
 - **Installers, Compose, and the older Helm chart** default to `v1.7.0`. `scripts/check-release-pins.sh` fails CI when a pin still names another version. The new chart's `appVersion` and chart version must equal `VERSION`.
 
 ### Unchanged
@@ -405,7 +414,7 @@ Trust-debt and OSS-growth release: security hardening C01–C21, Teams/MFA conso
 - **API guide examples** — Go S3 SDK (`docs/api-guide/en/examples/go/`) and Python Admin JWT list-buckets script; CI compile check.
 - **Reference-arch backup smoke** — `scripts/reference-arch/backup-restore.ps1`; linked from [backup-storage use-case](docs/use-cases/en/backup-storage.md) (EN/RU).
 - **Getting started stubs** — German (`docs/getting-started/de/`) and French (`docs/getting-started/fr/`).
-- **GHCR on `main`** — `.github/workflows/publish-main.yml` pushes `:main` and `:sha-*` image tags.
+- **Image publish on `main`** — later retired. Current releases publish from [`.gitverse/workflows/release.yaml`](.gitverse/workflows/release.yaml) on a `v*` tag.
 - **Contributing guide** — [CONTRIBUTING.md](CONTRIBUTING.md) with local stack, Playwright list, OIDC policy, good first issues.
 - **HA v2 (CE)** — erasure object backend (`STORAGE_OBJECT_BACKEND=erasure`), Postgres leader lock (`STORAGE_HA_ENABLED`), site replication Admin API + console; lab scripts under `scripts/ha/`. (Internal HA TZ moved off public `docs/specs/` — see [docs/specs/README.md](docs/specs/README.md).)
 - **Trusted clusters** — `GET/POST /api/v1/clusters/…` (pairing, revoke, rotate, replication-rules); Console **Clusters** page; Playwright [`trusted-clusters.spec.ts`](web/console/e2e/trusted-clusters.spec.ts).
@@ -521,15 +530,19 @@ First public **DataSafeS3 Community Edition** release.
 
 Container images: `ghcr.io/direktorbani/datasafe-storage-server:v1.0.0`, `ghcr.io/direktorbani/datasafe-console:v1.0.0`.
 
-[1.6.0]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.6.0
-[1.5.0]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.5.0
-[1.4.1]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.4.1
-[1.4.0]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.4.0
-[1.3.0]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.3.0
-[1.2.0]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.2.0
-[1.1.1]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.1.1
-[1.1.0]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.1.0
-[1.0.3]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.0.3
-[1.0.2]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.0.2
-[1.0.1]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.0.1
-[1.0.0]: https://github.com/DirektorBani/DataSafeS3/releases/tag/v1.0.0
+[2.0.0]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v2.0.0
+[1.7.2]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.7.2
+[1.7.1]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.7.1
+[1.7.0]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.7.0
+[1.6.0]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.6.0
+[1.5.0]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.5.0
+[1.4.1]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.4.1
+[1.4.0]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.4.0
+[1.3.0]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.3.0
+[1.2.0]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.2.0
+[1.1.1]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.1.1
+[1.1.0]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.1.0
+[1.0.3]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.0.3
+[1.0.2]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.0.2
+[1.0.1]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.0.1
+[1.0.0]: https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.0.0

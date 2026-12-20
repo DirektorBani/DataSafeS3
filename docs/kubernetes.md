@@ -11,7 +11,7 @@ From the GitVerse Helm repository (`https://gitverse.ru/api/packages/DirektorBan
 ```bash
 helm repo add datasafes3 https://gitverse.ru/api/packages/DirektorBani/helm
 helm repo update
-helm install ds datasafes3/datasafes3 --version 1.7.1 \
+helm install ds datasafes3/datasafes3 --version 2.0.0 \
   --set storageServer.image.repository=gitverse.ru/direktorbani/datasafe-storage-server \
   --set console.image.repository=gitverse.ru/direktorbani/datasafe-console \
   --set auth.accessKey=datasafe \

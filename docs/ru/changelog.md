@@ -1,6 +1,38 @@
-# Что изменилось в 1.7.2
+# Что изменилось в 2.0.0
 
 Полный журнал изменений на английском: [CHANGELOG.md](../../CHANGELOG.md). Ниже коротко, по-русски.
+
+## 2.0.0 — 20.12.2026
+
+Релиз **2.0.0**. Этот коммит git-тег не пушит. Образы не подписываются: подлинность проверяется по дайджесту, см. [security-policy.md](security-policy.md).
+
+### Безопасность
+
+- Go **1.26.12** (`go.mod`, Dockerfiles, CI) закрывает замечания net/http и mime/multipart в 1.26.10, включая `ParseMultipartForm` на пути PostObject. `github.com/andybalholm/brotli` — v1.2.7 (GO-2026-6888). `github.com/klauspost/compress` — v1.20.2 (GO-2026-6865). `golang.org/x/net` — v0.64.0 (GO-2026-7051).
+
+### Добавлено
+
+- **Жизненный цикл S3 и профили неизменяемого бэкапа.** Истечение нетекущих версий (`NewerNoncurrentVersions`), маркеры удаления, прерывание незавершённых multipart, переходы Hot/Warm/Cold, фильтры по префиксу, метке, `And` и размеру. Воркер работает на лидере кластера, учитывает Object Lock, поддерживает `STORAGE_LIFECYCLE_DRY_RUN` и метрики Prometheus. В консоли — редактор правил и мастер **бакета неизменяемого бэкапа**. Проверки и руководства для Veeam v12, pgBackRest, restic/Kopia и дисков ClickHouse S3.
+- **Целостность данных.** PUT записывает SHA-256 и CRC64NVME сохранённых байт. Фоновый scrubber пересчитывает суммы. Проверка на GET включается для сервера или бакета. При расхождении сервер пробует восстановление erasure или копию HA; одиночная файловая копия помечается карантином. Admin API, `storage-cli scrub`, консоль (**Настройки → Целостность**), метрики `datasafe_scrub_*` и подписанные отчёты проверки бакета.
+- **Журнал с защитой от подмены.** Строки Activity складываются в хеш-цепочку SHA-256 (`seq`, `prev_hash`, `hash`), включая CN и SAN клиентского сертификата mTLS. Есть подписанные контрольные точки Ed25519, копирование в WORM-бакет и `storage-cli audit verify`.
+- **Приёмники SIEM.** Syslog RFC 5424 по TCP и TLS (необязательный mTLS), форматы `rfc5424`, CEF и LEEF. Настройка `STORAGE_SIEM_*` и **Настройки → Доставка событий**.
+- **Подписанный пакет доказательств.** `POST /api/v1/evidence-pack`, кнопка **Пакет доказательств** и `storage-cli evidence-pack`.
+- **Встроенный TLS и необязательный mTLS** на S3 API и необязательном слушателе консоли: TLS 1.2/1.3, горячая перезагрузка PEM, внутренний УЦ, ACME. `storage-cli tls init` выпускает или проверяет сертификаты. Профиль GOST-TLS — внешний прокси в `deploy/gost-tls`.
+- **Репликация бакета S3.** `Put/Get/DeleteBucketReplication`, заголовок `x-amz-replication-status`, метрики RPO и `storage-cli replication diff|repair|failback`.
+- **Virtual-hosted адресация, PostObject, плановая инвентаризация Parquet/CSV и S3 Select** по CSV, JSON и Parquet.
+- **Production erasure coding.** Схемы Рида–Соломона `2+1`, `4+2`, `6+2` и `8+4`, кворум, heal, расширение и ребалансировка (`storage-cli erasure status|heal|rebalance|expand`).
+
+### Изменено
+
+- Миграции Postgres этого релиза: `031`–`035`.
+- Scrubber восстанавливает объект production erasure, пересобирая шарды и записывая копию с совпадающей суммой.
+- Пины установщиков, Compose, Helm и документации указывают на `v2.0.0`.
+
+### Исправлено
+
+- В журнале 1.7.0 было указано подписание образов cosign. Образы не подписываются; проверка по дайджесту, как уже записано в 1.7.1.
+- Ссылки roadmap и changelog на снятый `.github/workflows/publish-main.yml` ведут на `.gitverse/workflows/release.yaml`.
+- DeleteObjects поставлен в **1.7.0**, не в 1.7.2.
 
 ## 1.7.2 — 31.10.2026
 

@@ -442,7 +442,7 @@ helm install ds deploy/helm/datasafes3 \
   --set auth.metricsToken=change-me-metrics
 ```
 
-The same chart is in the GitVerse Helm repository: `helm repo add datasafes3 https://gitverse.ru/api/packages/DirektorBani/helm`, then `helm install ds datasafes3/datasafes3 --version 1.7.1` with the same `--set` flags (full command in [kubernetes.md](../../../docs/kubernetes.md)).
+The same chart is in the GitVerse Helm repository: `helm repo add datasafes3 https://gitverse.ru/api/packages/DirektorBani/helm`, then `helm install ds datasafes3/datasafes3 --version 2.0.0` with the same `--set` flags (full command in [kubernetes.md](../../../docs/kubernetes.md)).
 
 **Earlier chart,** [`deploy/helm/datasafe`](../../../deploy/helm/datasafe/): the Compose-like stack with Caddy, optional Prometheus, Grafana, and Postgres. It is not the chart described in the v1.7.1 release notes.
 

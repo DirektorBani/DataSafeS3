@@ -2,7 +2,9 @@
 
 # DataSafeS3 Roadmap
 
-Author: **Ilya Trachuk** | Last updated: 2026-06-22
+Author: **Ilya Trachuk** | Last updated: 2026-12-20
+
+**v2.0.0** ships full S3 Lifecycle, bit-rot scrubbing, tamper-evident audit and SIEM, native TLS/mTLS, S3 bucket replication, the AI and data-lake pack (virtual-hosted, PostObject, inventory, S3 Select), and production multi-node erasure coding.
 
 Status legend: **done** | **partial** | **in-progress** | **planned**
 

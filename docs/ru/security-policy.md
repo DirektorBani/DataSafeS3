@@ -54,12 +54,17 @@
 - Зависимости зафиксированы в `go.mod` и `package-lock.json`.
 - Чеклист внешней оценки: [подготовка к испытаниям](../operations-guide/ru/pen-test-preparation.md).
 
+### 2.0.0
+
+Go 1.26.12 закрывает замечания net/http и mime/multipart в 1.26.10, включая путь PostObject `ParseMultipartForm`. `github.com/andybalholm/brotli` v1.2.7 закрывает GO-2026-6888 на пути инвентаризации Parquet. `github.com/klauspost/compress` v1.20.2 закрывает GO-2026-6865. `golang.org/x/net` v0.64.0 закрывает GO-2026-7051 на пути сертификата ACME.
+
 ### 1.7.1
 
 Go 1.26.10 закрывает [GO-2026-6809](https://pkg.go.dev/vuln/GO-2026-6809) (`crypto/x509`, вызов `webauthn.FinishLogin`). `golang.org/x/crypto` v0.58.0 и `go-ntlmssp` v0.1.1 закрывают замечания по 1.7.0; консоль переведена на `zod` 4.x и `react-router-dom` 7.18.x (`npm audit --omit=dev`: 0). Образы — на Alpine 3.24 без пакета `wget`. Оставшиеся замечания `npm audit` относятся к инструментам разработки (dev-сервер vite/esbuild, цепочка Tailwind 3) и в поставляемую сборку не входят.
 
 ### Что уже закрывали предыдущие теги
 
+- **2.0.0** (2026-12-20) — см. выше.
 - **1.7.1** (2026-10-24) — см. выше.
 - **1.4.1** (2026-10-11) перевёл цепочку на Go 1.26.9 и `golang.org/x/text` v0.41.0 и закрыл набор GO-2026-66xx, который `govulncheck` показывал на Go 1.26.8.
 - **1.1.0** убрал `STORAGE_OUTBOUND_HTTP_ALLOW`, закрыл `/metrics` токеном `STORAGE_METRICS_TOKEN`, хранит токены ссылок только в виде хэша.

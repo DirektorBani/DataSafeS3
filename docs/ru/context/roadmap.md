@@ -2,7 +2,9 @@
 
 # Датасейф S3 Roadmap
 
-Author: **Трачук Илья** | Last updated: 2026-06-22
+Author: **Трачук Илья** | Last updated: 2026-12-20
+
+**v2.0.0** поставляет полный жизненный цикл S3, scrubber bit-rot, журнал с защитой от подмены и SIEM, встроенный TLS/mTLS, репликацию бакета S3, пакет AI и data-lake (virtual-hosted, PostObject, inventory, S3 Select) и production multi-node erasure coding.
 
 Status legend: **done** | **partial** | **in-progress** | **planned**
 

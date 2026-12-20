@@ -2,11 +2,11 @@ English | **[Русский](../../ru/context/project-status.md)**
 
 # Project Status
 
-**Last updated:** 2026-10-19 · **Current release:** [v1.7.2](https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.7.2)
+**Last updated:** 2026-12-20 · **Current release:** [v2.0.0](https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v2.0.0)
 
 ## Summary
 
-DataSafeS3 **Community Edition v1.7.2** is the current release: S3 DeleteObjects, a production Helm chart (`deploy/helm/datasafes3`), a hardened Compose file, multi-arch release images, and Linux `.deb` / `.rpm` packages. Images and packages for this tag are published when the git tag is pushed. This repository commit does not push that tag. Prior: **v1.6.0** (SSE-S3 and optional SSE-KMS, key rotation, `storage-cli migrate from-minio`), **v1.5.0** (durable event outbox, optional Kafka, scripted HA promote, per-rule gateway sync), **v1.4.1** (release pins and a production-safe default install) on **v1.4.0 Governance Evidence Pack**, cluster installer (v1.3.0), immutable backup golden path (v1.2.0), MinIO migration kit (v1.1.1). Core platform: S3-compatible API, web console (Russian and English), PostgreSQL/Bolt metadata, LDAP/OIDC/MFA/WebAuthn, Object Lock (WORM), Gateway replication, federation MVP, Teams, metrics-token protection, share-token hashing, and HA v2 lab tooling.
+DataSafeS3 **Community Edition v2.0.0** is the current release: full S3 Lifecycle and immutable backup profiles, bit-rot scrubbing with signed bucket reports, a tamper-evident audit chain with native SIEM sinks, native TLS/mTLS, S3 bucket replication with RPO monitoring, virtual-hosted addressing with PostObject, scheduled Parquet inventory and S3 Select, and production multi-node Reed-Solomon erasure coding. Images and packages for this tag are published when the git tag is pushed. This repository commit does not push that tag. Prior: **v1.7.2**, **v1.7.0** (S3 DeleteObjects, production Helm chart, Linux packages), **v1.6.0** (SSE-S3 and optional SSE-KMS, key rotation, `storage-cli migrate from-minio`), **v1.5.0** (durable event outbox, optional Kafka, scripted HA promote, per-rule gateway sync), **v1.4.1** (release pins and a production-safe default install) on **v1.4.0 Governance Evidence Pack**, cluster installer (v1.3.0), immutable backup golden path (v1.2.0), MinIO migration kit (v1.1.1). Core platform: S3-compatible API, web console (Russian and English), PostgreSQL/Bolt metadata, LDAP/OIDC/MFA/WebAuthn, Object Lock (WORM), Gateway replication, federation MVP, Teams, metrics-token protection, share-token hashing, and HA v2 tooling.
 
 **v1.1.0** burns down trust-debt C01-C21 and ships **HA v2 CE lab foundation**: erasure backend, Postgres leader lock, site replication, and local validation scripts. This HA scope is explicitly **lab / not production multi-AZ**: no automatic failover orchestrator, no Patroni-certified production cluster, and no petabyte 4+2 multi-host promise.
 
@@ -16,7 +16,7 @@ Prior patch **v1.0.3**: opt-in metadata field encryption, Vault Agent env inject
 
 | Area | Status | Notes |
 |------|--------|-------|
-| S3 API (SigV4, multipart, versioning, presign, DeleteObjects) | **Shipped** | Port 9000. DeleteObjects since v1.7.2 |
+| S3 API (SigV4, multipart, versioning, presign, DeleteObjects, Lifecycle, Replication, Select, PostObject, virtual-hosted) | **Shipped** | Port 9000. DeleteObjects since v1.7.0 |
 | Web console + Admin JSON API | **Shipped** | Caddy :8080 |
 | PostgreSQL metadata + read replica routing | **Shipped** | Compose `--profile postgres` |
 | LDAP / OIDC SSO | **Shipped** | OIDC exchange flow (v1.0.2+); issuer unreachable warning (AUD-09) |
@@ -53,7 +53,7 @@ Prior patch **v1.0.3**: opt-in metadata field encryption, Vault Agent env inject
 
 ## Still outside the supported production claim
 
-No automatic failover orchestrator and no production multi-AZ erasure tier. Kafka (v1.5.0) and Vault Transit (v1.6.0) are optional and are not started unless configured. The console is Russian and English. Clients under `clients/` are optional and are not the server install path.
+No automatic failover orchestrator. Multi-node Reed-Solomon erasure coding is shipped for production pools; a certified multi-AZ control plane is still outside this claim. Kafka (v1.5.0) and Vault Transit (v1.6.0) are optional and are not started unless configured. The console is Russian and English. Clients under `clients/` are optional and are not the server install path.
 
 ## v1.1.0 shipped scope
 

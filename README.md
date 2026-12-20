@@ -2,7 +2,7 @@
 
 **По-русски:** [README.ru.md](README.ru.md) · [документация](docs/README.md) · [руководство пользователя](docs/ru/user-guide.md)
 
-**Author / Автор:** Ilya Trachuk · **License / Лицензия:** [Apache-2.0](LICENSE) · **Release / Релиз:** [v1.7.2](CHANGELOG.md#171---2026-10-24)
+**Author / Автор:** Ilya Trachuk · **License / Лицензия:** [Apache-2.0](LICENSE) · **Release / Релиз:** [v2.0.0](CHANGELOG.md#200---2026-12-20)
 
 The primary repository and the artifact registries (images, packages, Helm) are on [GitVerse](https://gitverse.ru/DirektorBani/DataSafeS3). GitHub is a [mirror](https://gitverse.ru/DirektorBani/DataSafeS3).
 
@@ -16,8 +16,9 @@ Self-hosted S3-compatible object storage you can run today: one binary or contai
 
 ## What you get
 
-- S3 API on port 9000: put, get, head, list v2, multipart, copy, presigned URLs, versioning, and DeleteObjects (`aws s3 rm --recursive`, `mc`, rclone, restic)
-- Web console, bucket policy, object lock, audit, optional SSE-S3 / SSE-KMS
+- S3 API on port 9000: put, get, head, list v2, multipart, copy, presigned URLs, versioning, DeleteObjects, Lifecycle, Replication, PostObject, S3 Select, and virtual-hosted addressing
+- Web console, bucket policy, object lock, audit hash chain, optional SSE-S3 / SSE-KMS
+- Bit-rot scrubber, native TLS/mTLS, and production multi-node erasure coding
 - One node with Bolt, or several nodes that share Postgres metadata and copy object bytes to peers
 - Prometheus `/metrics` with a bearer token. The public console proxy does not forward `/metrics`
 - Release images on GitVerse (`gitverse.ru/direktorbani/...`) for `linux/amd64` and `linux/arm64`; SBOM (CycloneDX) files are attached to each GitVerse release. Images are not cosign-signed: verify by digest (see [SECURITY.md](SECURITY.md))
@@ -32,7 +33,7 @@ docker run --rm -p 9000:9000 \
   -e STORAGE_SECRET_KEY=change-me \
   -e STORAGE_ADMIN_PASSWORD=change-me-admin \
   -e STORAGE_JWT_SECRET=change-me-jwt \
-  gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2
+  gitverse.ru/direktorbani/datasafe-storage-server:v2.0.0
 ```
 
 Console and API, persistent volume, `STORAGE_DEV` off:
@@ -48,7 +49,7 @@ Kubernetes (set real secrets; the chart will not install with empty ones):
 ```bash
 helm repo add datasafes3 https://gitverse.ru/api/packages/DirektorBani/helm
 helm repo update
-helm install ds datasafes3/datasafes3 --version 1.7.1 \
+helm install ds datasafes3/datasafes3 --version 2.0.0 \
   --set storageServer.image.repository=gitverse.ru/direktorbani/datasafe-storage-server \
   --set console.image.repository=gitverse.ru/direktorbani/datasafe-console \
   --set auth.accessKey=datasafe \
@@ -174,9 +175,21 @@ Kafka is an opt-in event sink. A default install does not set `STORAGE_KAFKA_BRO
 
 ---
 
+## v2.0.0
+
+- Full S3 Lifecycle, immutable backup bucket wizard, and compatibility guides for Veeam, pgBackRest, restic/Kopia, and ClickHouse.
+- Bit-rot scrubber, optional GET checksum verification, auto-heal, and HMAC-signed bucket reports.
+- Tamper-evident activity hash chain, native SIEM sinks (RFC 5424 / CEF / LEEF), and a signed evidence pack.
+- Native TLS/mTLS with hot-reload, `storage-cli tls init`, and a GOST-TLS reverse-proxy profile.
+- Standard S3 bucket replication, `x-amz-replication-status`, RPO metrics, and DR diff/repair/failback.
+- Virtual-hosted addressing, browser PostObject, scheduled Parquet/CSV inventory, and S3 Select.
+- Production multi-node Reed-Solomon erasure coding (`2+1` / `4+2` / `6+2` / `8+4`) with quorum, heal, expand, and rebalance.
+- Security: Go 1.26.12, `github.com/andybalholm/brotli` v1.2.7, and `github.com/klauspost/compress` v1.20.2.
+- Images are not signed; verify them by digest. See [CHANGELOG.md](CHANGELOG.md).
+
 ## v1.7.2
 
-- Security: Go 1.26.12, `golang.org/x/crypto` 0.58.0, `go-ntlmssp` 0.1.1, current `zod` and `react-router-dom` in the console. Base images are Alpine 3.24 and Node 24. The storage-server image installs no extra packages.
+- Security: Go 1.26.10, `golang.org/x/crypto` 0.58.0, `go-ntlmssp` 0.1.1, current `zod` and `react-router-dom` in the console. Base images are Alpine 3.24 and Node 24. The storage-server image installs no extra packages.
 - The arm64 image of v1.7.0 contained an amd64 binary. This release builds each architecture with its own Go target.
 - Console: the language switch offers Russian and English only; the login form is no longer prefilled; the theme button and the profile page are translated.
 - Installers and Compose: `install.ps1` no longer fails on a missing `ldap` property, the Windows pull-proxy helper works on Russian Windows, Vault overlays resolve their paths from the repository root, and HA standby nodes get Vault and answer replica requests.
@@ -236,9 +249,9 @@ copy .env.example .env
 docker compose -p datasafe --profile postgres -f docker-compose.yml -f docker-compose.local-data.yml up -d
 ```
 
-The default Compose stack serves the console from `DATASAFE_CONSOLE_IMAGE` (`gitverse.ru/direktorbani/datasafe-console:v1.7.2`); a host `web/console/dist` is not required. To serve a local production build, add `-f deploy/compose/docker-compose.local-console.yml`. For Vite HMR during UI work: add `-f deploy/compose/docker-compose.dev.yml --profile dev`.
+The default Compose stack serves the console from `DATASAFE_CONSOLE_IMAGE` (`gitverse.ru/direktorbani/datasafe-console:v2.0.0`); a host `web/console/dist` is not required. To serve a local production build, add `-f deploy/compose/docker-compose.local-console.yml`. For Vite HMR during UI work: add `-f deploy/compose/docker-compose.dev.yml --profile dev`.
 
-Published images: `gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2` and `gitverse.ru/direktorbani/datasafe-console:v1.7.2`. Registry details: [GitVerse registries (RU)](docs/ru/gitverse-mirror.md).
+Published images: `gitverse.ru/direktorbani/datasafe-storage-server:v2.0.0` and `gitverse.ru/direktorbani/datasafe-console:v2.0.0`. Registry details: [GitVerse registries (RU)](docs/ru/gitverse-mirror.md).
 
 Default Compose install is production-safe: `STORAGE_DEV` is off unless you pass installer `-Dev` / `--dev` (or profile `dev`). The installer generates `STORAGE_METRICS_TOKEN` and wires Prometheus. First login is still `admin` / `admin`, then the setup wizard.
 

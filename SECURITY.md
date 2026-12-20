@@ -45,9 +45,13 @@ Install steps: [docs/linux-packages.md](docs/linux-packages.md). How a release i
 
 Release **v1.4.1** bumps the Go toolchain to **1.26.9** and `golang.org/x/text` to **v0.41.0**. `govulncheck` on Go 1.26.8 reported GO-2026-6629 (`golang.org/x/text@v0.38.0`) and net/http standard-library issues GO-2026-6617, GO-2026-6613, GO-2026-6612, GO-2026-6611, GO-2026-6610, GO-2026-6608 (and the rest of that Go 1.26.8 set). Those are closed by the versions above. Pins at that release: `go.mod` `go 1.26.9`, `deploy/docker/Dockerfile` (`golang:1.26.9-alpine`), and `setup-go` in CI. Details: [CHANGELOG](CHANGELOG.md#141---2026-10-11).
 
+### v2.0.0 (2026-12-20)
+
+Go toolchain **1.26.12** closes the net/http and mime/multipart advisories reported against 1.26.10, including the PostObject `ParseMultipartForm` path. `github.com/andybalholm/brotli` v1.2.7 closes GO-2026-6888 on the Parquet inventory path. `github.com/klauspost/compress` v1.20.2 closes GO-2026-6865. `golang.org/x/net` v0.64.0 closes GO-2026-7051 on the ACME certificate path. Details: [CHANGELOG](CHANGELOG.md).
+
 ### v1.7.1 (2026-10-24)
 
-Go toolchain **1.26.12** closes the net/http and mime/multipart advisories reported against 1.26.10, including the PostObject `ParseMultipartForm` path. Go 1.26.10 had closed [GO-2026-6809](https://pkg.go.dev/vuln/GO-2026-6809) (`crypto/x509`, traced via `webauthn.FinishLogin`). `golang.org/x/crypto` v0.58.0 and `go-ntlmssp` v0.1.1 close the findings reported against 1.7.0; the web console moves to `zod` 4.x and `react-router-dom` 7.18.x (`npm audit --omit=dev`: 0 findings). Images use Alpine 3.24 and no longer ship the `wget` package. Remaining `npm audit` findings are in development-only tooling (vite/esbuild dev server, Tailwind 3 build chain) and are not part of the shipped bundle. Details: [CHANGELOG](CHANGELOG.md).
+Go toolchain **1.26.10** closes [GO-2026-6809](https://pkg.go.dev/vuln/GO-2026-6809) (`crypto/x509`, traced via `webauthn.FinishLogin`). `golang.org/x/crypto` v0.58.0 and `go-ntlmssp` v0.1.1 close the findings reported against 1.7.0; the web console moves to `zod` 4.x and `react-router-dom` 7.18.x (`npm audit --omit=dev`: 0 findings). Images use Alpine 3.24 and no longer ship the `wget` package. Remaining `npm audit` findings are in development-only tooling (vite/esbuild dev server, Tailwind 3 build chain) and are not part of the shipped bundle. Details: [CHANGELOG](CHANGELOG.md).
 
 ## Audit trail and evidence
 

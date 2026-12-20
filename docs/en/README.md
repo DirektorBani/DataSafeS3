@@ -2,7 +2,7 @@ English | **[Русский](../ru/README.md)**
 
 # DataSafeS3 Documentation (English)
 
-**Current release:** [v1.7.2](../../CHANGELOG.md#170---2026-10-19)
+**Current release:** [v2.0.0](../../CHANGELOG.md#200---2026-12-20)
 
 Documentation hub aligned with the product lifecycle: **Learn → Deploy → Configure → Manage → Operate → Reference → API**.
 

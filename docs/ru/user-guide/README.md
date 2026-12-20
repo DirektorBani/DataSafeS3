@@ -442,7 +442,7 @@ helm install ds deploy/helm/datasafes3 \
   --set auth.metricsToken=change-me-metrics
 ```
 
-Тот же чарт есть в репозитории Helm на GitVerse: `helm repo add datasafes3 https://gitverse.ru/api/packages/DirektorBani/helm`, затем `helm install ds datasafes3/datasafes3 --version 1.7.1` с теми же `--set` (команда целиком — в [kubernetes.md](../kubernetes.md)).
+Тот же чарт есть в репозитории Helm на GitVerse: `helm repo add datasafes3 https://gitverse.ru/api/packages/DirektorBani/helm`, затем `helm install ds datasafes3/datasafes3 --version 2.0.0` с теми же `--set` (команда целиком — в [kubernetes.md](../kubernetes.md)).
 
 **Прежний чарт,** [`deploy/helm/datasafe`](../../../deploy/helm/datasafe/): стек, близкий к Compose, с Caddy, необязательными Prometheus, Grafana и Postgres. Это не чарт из заметок к релизу v1.7.0.
 

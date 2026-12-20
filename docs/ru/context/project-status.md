@@ -2,11 +2,11 @@
 
 # Статус проекта
 
-**Обновлено:** 2026-10-19 · **Текущий релиз:** [v1.7.2](https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v1.7.2)
+**Обновлено:** 2026-12-20 · **Текущий релиз:** [v2.0.0](https://gitverse.ru/DirektorBani/DataSafeS3/releases/tag/v2.0.0)
 
 ## Кратко
 
-**Community Edition v1.7.2** — текущий релиз: S3 DeleteObjects, production Helm-чарт (`deploy/helm/datasafes3`), усиленный Compose, multi-arch образы и пакеты Linux `.deb` / `.rpm`. Образы и пакеты этого тега публикуются, когда запушен git-тег. Этот коммит тег не пушит. Ранее: **v1.6.0** (SSE-S3 и необязательный SSE-KMS, ротация ключа, `storage-cli migrate from-minio`), **v1.5.0** (долговечный outbox событий, необязательная Kafka, скриптовый HA promote, расписание синхронизации gateway по правилу), **v1.4.1** (пины версии и production-safe установка по умолчанию) поверх **v1.4.0 Governance Evidence Pack**, cluster installer (v1.3.0), immutable backup golden path (v1.2.0), MinIO migration kit (v1.1.1). Платформа: S3 API, веб-консоль (русский и английский), метаданные PostgreSQL/Bolt, LDAP/OIDC/MFA/WebAuthn, Object Lock (WORM), Gateway, federation MVP, Teams, защищённые `/metrics`, hash-only share tokens и HA v2 lab tooling.
+**Community Edition v2.0.0** — текущий релиз: полный жизненный цикл S3 и профили неизменяемого бэкапа, scrubber bit-rot с подписанными отчётами, журнал с хеш-цепочкой и приёмники SIEM, встроенный TLS/mTLS, репликация бакета S3 с мониторингом RPO, virtual-hosted адресация, PostObject, плановая инвентаризация Parquet и S3 Select, production multi-node erasure coding на Reed–Solomon. Образы и пакеты этого тега публикуются, когда запушен git-тег. Этот коммит тег не пушит. Ранее: **v1.7.2**, **v1.7.0** (S3 DeleteObjects, production Helm-чарт, пакеты Linux), **v1.6.0** (SSE-S3 и необязательный SSE-KMS, ротация ключа, `storage-cli migrate from-minio`), **v1.5.0** (долговечный outbox событий, необязательная Kafka, скриптовый HA promote, расписание синхронизации gateway по правилу), **v1.4.1** (пины версии и production-safe установка по умолчанию) поверх **v1.4.0 Governance Evidence Pack**, cluster installer (v1.3.0), immutable backup golden path (v1.2.0), MinIO migration kit (v1.1.1). Платформа: S3 API, веб-консоль (русский и английский), метаданные PostgreSQL/Bolt, LDAP/OIDC/MFA/WebAuthn, Object Lock (WORM), Gateway, federation MVP, Teams, защищённые `/metrics`, hash-only share tokens и HA v2.
 
 **v1.1.0** закрывает trust-debt C01-C21 и поставляет **HA v2 CE lab foundation**: erasure backend, leader lock в Postgres, site replication и локальные скрипты проверки. Это scope **lab / not production multi-AZ**: без автоматического failover orchestrator, без production Patroni-кластера и без обещания petabyte 4+2 multi-host.
 
@@ -16,7 +16,7 @@ Patch **v1.0.3**: opt-in field encryption, паттерн Vault Agent → env, �
 
 | Область | Статус | Примечание |
 |---------|--------|------------|
-| S3 API (SigV4, multipart, versioning, presign, DeleteObjects) | **Поставлено** | Порт 9000. DeleteObjects с v1.7.2 |
+| S3 API (SigV4, multipart, versioning, presign, DeleteObjects, Lifecycle, Replication, Select, PostObject, virtual-hosted) | **Поставлено** | Порт 9000. DeleteObjects с v1.7.0 |
 | Веб-консоль + Admin JSON API | **Поставлено** | Caddy :8080 |
 | PostgreSQL + read replica | **Поставлено** | Compose `--profile postgres` |
 | LDAP / OIDC SSO | **Поставлено** | OIDC exchange (v1.0.2+); предупреждение о недоступном issuer (AUD-09) |
@@ -53,7 +53,7 @@ Patch **v1.0.3**: opt-in field encryption, паттерн Vault Agent → env, �
 
 ## Что по-прежнему не входит в заявление о production
 
-Нет автоматического оркестратора failover и нет production-уровня erasure между зонами доступности. Kafka (v1.5.0) и Vault Transit (v1.6.0) необязательны и не запускаются, пока их не настроили. Интерфейс консоли — русский и английский. Клиенты в `clients/` необязательны и не заменяют установку сервера.
+Нет автоматического оркестратора failover. Multi-node erasure coding на Reed–Solomon поставлен для production-пулов; сертифицированный multi-AZ control plane по-прежнему вне этого заявления. Kafka (v1.5.0) и Vault Transit (v1.6.0) необязательны и не запускаются, пока их не настроили. Интерфейс консоли — русский и английский. Клиенты в `clients/` необязательны и не заменяют установку сервера.
 
 ## v1.1.0 shipped scope
 

@@ -45,7 +45,7 @@ services:
       retries: 10
 
   storage-1:
-    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v2.0.0}
     environment:
       <<: *erasure-env
       STORAGE_NODE_ID: n1
@@ -60,7 +60,7 @@ services:
         condition: service_healthy
 
   storage-2:
-    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v2.0.0}
     environment:
       <<: *erasure-env
       STORAGE_NODE_ID: n2
@@ -75,7 +75,7 @@ services:
         condition: service_healthy
 
   storage-3:
-    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v2.0.0}
     environment:
       <<: *erasure-env
       STORAGE_NODE_ID: n3
@@ -90,7 +90,7 @@ services:
         condition: service_healthy
 
   storage-4:
-    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v2.0.0}
     environment:
       <<: *erasure-env
       STORAGE_NODE_ID: n4
@@ -105,7 +105,7 @@ services:
         condition: service_healthy
 
   storage-5:
-    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v2.0.0}
     environment:
       <<: *erasure-env
       STORAGE_NODE_ID: n5
@@ -120,7 +120,7 @@ services:
         condition: service_healthy
 
   storage-6:
-    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v1.7.2}
+    image: ${DATASAFE_SERVER_IMAGE:-gitverse.ru/direktorbani/datasafe-storage-server:v2.0.0}
     environment:
       <<: *erasure-env
       STORAGE_NODE_ID: n6

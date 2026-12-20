@@ -1,6 +1,6 @@
 # DataSafeS3 · Датасейф S3
 
-**English:** [README.md](README.md) · **Документация:** [docs/README.md](docs/README.md) · **Релиз:** [v1.7.1](CHANGELOG.md#171---2026-10-24)
+**English:** [README.md](README.md) · **Документация:** [docs/README.md](docs/README.md) · **Релиз:** [v2.0.0](CHANGELOG.md#200---2026-12-20)
 
 Основной репозиторий и реестры артефактов (образы, пакеты, Helm) — на [GitVerse](https://gitverse.ru/DirektorBani/DataSafeS3). На GitHub есть зеркало исходного кода (без артефактов релиза).
 
@@ -8,9 +8,13 @@
 
 Автор в уведомлении репозитория: Илья Трачук. Юридические реквизиты заполняет правообладатель, поля помечены в [лицензии](docs/ru/license.md).
 
-## Что входит в v1.7.1
+## Что входит в v2.0.0
 
-- S3 API на порту 9000: запись, чтение, head, список v2, составная загрузка, копирование, предподписанные ссылки, версионирование и DeleteObjects (`aws s3 rm --recursive`, `mc`, rclone, restic)
+- S3 API на порту 9000: запись, чтение, head, список v2, составная загрузка, копирование, предподписанные ссылки, версионирование, DeleteObjects, Lifecycle, Replication, PostObject, S3 Select и virtual-hosted адресация
+- Целостность: scrubber bit-rot, проверка checksum на GET, автовосстановление и подписанные отчёты бакета
+- Журнал Activity с хеш-цепочкой, приёмники SIEM и подписанный пакет доказательств
+- Встроенный TLS/mTLS, `storage-cli tls init` и профиль GOST-TLS
+- Production multi-node erasure coding (`2+1` / `4+2` / `6+2` / `8+4`)
 - Веб-консоль, политика бакета, блокировка объекта, журнал, необязательные SSE-S3 и SSE-KMS
 - Один узел на Bolt или несколько узлов с общими метаданными PostgreSQL и копией байтов на соседей
 - Prometheus `/metrics` с bearer-токеном. Публичный прокси консоли `/metrics` не отдаёт
@@ -44,7 +48,7 @@ docker run --rm -p 9000:9000 \
   -e STORAGE_SECRET_KEY=change-me \
   -e STORAGE_ADMIN_PASSWORD=change-me-admin \
   -e STORAGE_JWT_SECRET=change-me-jwt \
-  gitverse.ru/direktorbani/datasafe-storage-server:v1.7.1
+  gitverse.ru/direktorbani/datasafe-storage-server:v2.0.0
 ```
 
 Консоль и API, том, `STORAGE_DEV` выключен:
@@ -60,7 +64,7 @@ Kubernetes (пустые секреты чарт не примет):
 ```bash
 helm repo add datasafes3 https://gitverse.ru/api/packages/DirektorBani/helm
 helm repo update
-helm install ds datasafes3/datasafes3 --version 1.7.1 \
+helm install ds datasafes3/datasafes3 --version 2.0.0 \
   --set storageServer.image.repository=gitverse.ru/direktorbani/datasafe-storage-server \
   --set console.image.repository=gitverse.ru/direktorbani/datasafe-console \
   --set auth.accessKey=datasafe \
@@ -95,8 +99,8 @@ Windows: отдельного MSI в репозитории нет. Из кор�
 Образы можно скачать заранее (реестр публичный, тег `latest` указывает на тот же релиз):
 
 ```bash
-docker pull gitverse.ru/direktorbani/datasafe-storage-server:v1.7.1
-docker pull gitverse.ru/direktorbani/datasafe-console:v1.7.1
+docker pull gitverse.ru/direktorbani/datasafe-storage-server:v2.0.0
+docker pull gitverse.ru/direktorbani/datasafe-console:v2.0.0
 ```
 
 Подробнее про реестры GitVerse: [docs/ru/gitverse-mirror.md](docs/ru/gitverse-mirror.md).
