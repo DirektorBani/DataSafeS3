@@ -125,8 +125,8 @@ func PortPolicy(raw string) (string, []string) {
 	return string(out), warnings
 }
 
-// LifecycleUnsupported is a non-nil error when the document is not a prefix
-// expiration this server can store. The copier records a failure and does not PUT it.
+// LifecycleUnsupported is a non-nil error when the document is not a lifecycle
+// configuration this server can store. The copier records a failure and does not PUT it.
 func LifecycleUnsupported(raw string) error {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {

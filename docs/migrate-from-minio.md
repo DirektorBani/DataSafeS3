@@ -46,7 +46,7 @@ Path-style is required. Virtual-host buckets are not served.
 | Object Lock, retention, legal hold | Not copied by these tools |
 | Bucket policy and IAM users | Not copied. `storage-cli migrate from-minio iam` imports users, groups, and policies it can enforce. LDAP and OIDC are reported and not imported |
 | Bucket encryption defaults | Not copied. Set encryption on the DataSafeS3 bucket after the copy |
-| Lifecycle transition rules | Not stored. A prefix expiration in days is accepted. Other lifecycle rules are rejected |
+| Lifecycle rules | Copied when the server can parse them: expiration, noncurrent versions, transitions, abort incomplete multipart, tag and size filters |
 
 ## Settings that look the same
 

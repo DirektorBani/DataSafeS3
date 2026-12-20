@@ -59,11 +59,14 @@ func TestLifecycleUnsupported(t *testing.T) {
 	if err := LifecycleUnsupported(plain); err != nil {
 		t.Fatal(err)
 	}
-	if err := LifecycleUnsupported(`<LifecycleConfiguration><Rule><ID>bad</ID><Status>Enabled</Status><NoncurrentVersionExpiration><NoncurrentDays>1</NoncurrentDays></NoncurrentVersionExpiration></Rule></LifecycleConfiguration>`); err == nil {
-		t.Fatal("noncurrent rule should be rejected")
+	if err := LifecycleUnsupported(`<LifecycleConfiguration><Rule><ID>nc</ID><Status>Enabled</Status><NoncurrentVersionExpiration><NoncurrentDays>1</NoncurrentDays></NoncurrentVersionExpiration></Rule></LifecycleConfiguration>`); err != nil {
+		t.Fatalf("noncurrent rule should be accepted: %v", err)
 	}
-	if err := LifecycleUnsupported(`<LifecycleConfiguration><Rule><Status>Enabled</Status><Transition><Days>1</Days></Transition><Expiration><Days>30</Days></Expiration></Rule></LifecycleConfiguration>`); err == nil {
-		t.Fatal("transition should be rejected")
+	if err := LifecycleUnsupported(`<LifecycleConfiguration><Rule><ID>tr</ID><Status>Enabled</Status><Transition><Days>1</Days><StorageClass>STANDARD_IA</StorageClass></Transition><Expiration><Days>30</Days></Expiration></Rule></LifecycleConfiguration>`); err != nil {
+		t.Fatalf("transition should be accepted: %v", err)
+	}
+	if err := LifecycleUnsupported(`<LifecycleConfiguration><Rule><ID>bad</ID><Status>Enabled</Status></Rule></LifecycleConfiguration>`); err == nil {
+		t.Fatal("rule without an action should be rejected")
 	}
 }
 

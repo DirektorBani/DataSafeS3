@@ -2,6 +2,14 @@
 
 All notable changes to DataSafeS3 are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Full S3 Lifecycle: noncurrent expiration (`NewerNoncurrentVersions`), expired delete markers, abort incomplete multipart uploads, Hot/Warm/Cold transitions, and prefix/tag/`And`/size filters. The worker runs on the cluster leader, honours Object Lock, supports `STORAGE_LIFECYCLE_DRY_RUN`, and publishes Prometheus metrics.
+- Console lifecycle editor and an **Immutable Backup Bucket** wizard (versioning, Object Lock, recommended lifecycle, backup-tool policy template).
+- Compatibility tests and guides for Veeam v12, pgBackRest, restic/Kopia, and ClickHouse S3 disks.
+
 ## [1.7.2] - 2026-10-31
 
 A maintenance release. The GitVerse release page now carries the `.deb` and `.rpm` packages (1.7.1 had only their checksums).

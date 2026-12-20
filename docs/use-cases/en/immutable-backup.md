@@ -11,7 +11,7 @@ Backup tools (restic, Kopia, Velero, Veeam-style S3 targets) need a landing zone
 Use DataSafeS3 as an **immutable backup** target:
 
 1. Prefer **PostgreSQL** metadata for production ([first run](../../getting-started/en/first-run.md)).
-2. Create a dedicated bucket (e.g. `backups-db`).
+2. Create a dedicated bucket with **Buckets → Immutable Backup Bucket**, or create `backups-db` by hand.
 3. Enable **object versioning** (Console → bucket Settings → Versioning). Use **Suspend** only when you intentionally stop new version IDs while keeping history.
 4. Enable **Object Lock (WORM)** and choose retention mode:
    - **Governance** — retention enforced; privileged override possible (ops break-glass).
@@ -20,7 +20,7 @@ Use DataSafeS3 as an **immutable backup** target:
 6. Issue least-privilege S3 access keys for the backup job.
 7. Point restic / Kopia / Velero at the S3 endpoint (`:9000` or Caddy path) with those keys.
 
-Partner recipes: [partner cookbook](../../operations-guide/en/partner-cookbook.md). Ops restore of DataSafe itself: [backup & restore](../../operations-guide/en/backup-restore.md).
+Partner recipes: [partner cookbook](../../operations-guide/en/partner-cookbook.md). Tool guides: [Veeam v12](../../integrations/en/veeam-v12.md), [pgBackRest](../../integrations/en/pgbackrest.md), [restic and Kopia](../../integrations/en/restic-kopia.md), [ClickHouse S3](../../integrations/en/clickhouse-s3.md). Ops restore of DataSafe itself: [backup & restore](../../operations-guide/en/backup-restore.md).
 
 ```mermaid
 flowchart LR

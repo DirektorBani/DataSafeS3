@@ -356,7 +356,11 @@ func (h *Handler) putBucketLifecycle(w http.ResponseWriter, r *http.Request, buc
 		return
 	}
 	if err := h.Svc.SetBucketLifecycle(sk, rules); err != nil {
-		mapErr(w, r, err)
+		if errors.Is(err, metadata.ErrNotFound) {
+			mapErr(w, r, err)
+			return
+		}
+		writeError(w, r, http.StatusBadRequest, "InvalidArgument", err.Error())
 		return
 	}
 	w.WriteHeader(http.StatusOK)

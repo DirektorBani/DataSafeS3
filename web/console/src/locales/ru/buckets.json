@@ -30,7 +30,8 @@
   },
   "actions": {
     "pinTitle": "Закрепить бакет",
-    "create": "Создать хранилище"
+    "create": "Создать хранилище",
+    "immutableBackup": "Бакет неизменяемых копий"
   },
   "title": "Бакеты",
   "titleFiles": "Файлы",
@@ -49,6 +50,22 @@
   "create": {
     "title": "Создать бакет",
     "description": "Введите уникальное имя бакета. Имена чувствительны к регистру."
+  },
+  "backup": {
+    "title": "Бакет неизменяемых копий",
+    "description": "Создаёт бакет с версионированием, Object Lock, рекомендуемыми правилами жизненного цикла и шаблоном политики для выбранной программы копирования.",
+    "tool": "Программа копирования",
+    "mode": "Режим хранения",
+    "days": "Срок хранения, дней",
+    "compliance": "Compliance",
+    "governance": "Governance",
+    "veeam": "Veeam Backup & Replication v12",
+    "pgbackrest": "pgBackRest",
+    "restic": "restic",
+    "kopia": "Kopia",
+    "clickhouse": "Диск ClickHouse S3",
+    "submit": "Создать бакет копий",
+    "created": "Бакет неизменяемых копий создан"
   },
   "fields": {
     "bucketName": "Имя бакета",

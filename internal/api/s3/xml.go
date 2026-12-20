@@ -6,7 +6,6 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
 	"time"
 
@@ -121,18 +120,62 @@ type LifecycleConfiguration struct {
 }
 
 type LifecycleRule struct {
-	ID         string               `xml:"ID"`
-	Filter     *LifecycleFilter     `xml:"Filter,omitempty"`
-	Status     string               `xml:"Status"`
-	Expiration *LifecycleExpiration `xml:"Expiration,omitempty"`
+	ID                             string                         `xml:"ID"`
+	Prefix                         string                         `xml:"Prefix,omitempty"`
+	Filter                         *LifecycleFilter               `xml:"Filter,omitempty"`
+	Status                         string                         `xml:"Status"`
+	Expiration                     *LifecycleExpiration           `xml:"Expiration,omitempty"`
+	NoncurrentVersionExpiration    *LifecycleNoncurrentExpiration `xml:"NoncurrentVersionExpiration,omitempty"`
+	NoncurrentVersionTransition    *LifecycleNoncurrentTransition `xml:"NoncurrentVersionTransition,omitempty"`
+	Transition                     *LifecycleTransition           `xml:"Transition,omitempty"`
+	AbortIncompleteMultipartUpload *LifecycleAbortMultipart       `xml:"AbortIncompleteMultipartUpload,omitempty"`
 }
 
 type LifecycleFilter struct {
-	Prefix string `xml:"Prefix,omitempty"`
+	Prefix                string              `xml:"Prefix,omitempty"`
+	Tag                   *LifecycleTag       `xml:"Tag,omitempty"`
+	And                   *LifecycleFilterAnd `xml:"And,omitempty"`
+	ObjectSizeGreaterThan *int64              `xml:"ObjectSizeGreaterThan,omitempty"`
+	ObjectSizeLessThan    *int64              `xml:"ObjectSizeLessThan,omitempty"`
+}
+
+type LifecycleFilterAnd struct {
+	Prefix                string         `xml:"Prefix,omitempty"`
+	Tag                   []LifecycleTag `xml:"Tag,omitempty"`
+	ObjectSizeGreaterThan *int64         `xml:"ObjectSizeGreaterThan,omitempty"`
+	ObjectSizeLessThan    *int64         `xml:"ObjectSizeLessThan,omitempty"`
+}
+
+type LifecycleTag struct {
+	Key   string `xml:"Key"`
+	Value string `xml:"Value"`
 }
 
 type LifecycleExpiration struct {
-	Days int `xml:"Days"`
+	Days                      int    `xml:"Days,omitempty"`
+	Date                      string `xml:"Date,omitempty"`
+	ExpiredObjectDeleteMarker *bool  `xml:"ExpiredObjectDeleteMarker,omitempty"`
+}
+
+type LifecycleNoncurrentExpiration struct {
+	NoncurrentDays          int `xml:"NoncurrentDays"`
+	NewerNoncurrentVersions int `xml:"NewerNoncurrentVersions,omitempty"`
+}
+
+type LifecycleTransition struct {
+	Days         int    `xml:"Days,omitempty"`
+	Date         string `xml:"Date,omitempty"`
+	StorageClass string `xml:"StorageClass"`
+}
+
+type LifecycleNoncurrentTransition struct {
+	NoncurrentDays          int    `xml:"NoncurrentDays"`
+	NewerNoncurrentVersions int    `xml:"NewerNoncurrentVersions,omitempty"`
+	StorageClass            string `xml:"StorageClass"`
+}
+
+type LifecycleAbortMultipart struct {
+	DaysAfterInitiation int `xml:"DaysAfterInitiation"`
 }
 
 type ListMultipartUploadsResult struct {
@@ -219,123 +262,151 @@ func location(bucket, key string) string {
 	return fmt.Sprintf("/%s/%s", bucket, key)
 }
 
-// ParseLifecycleXML keeps prefix expiration (legacy Prefix, Filter/Prefix, or
-// Filter/And/Prefix) and rejects every other action. An unsupported rule is
-// not stored as a wider or zero-day rule.
+// ParseLifecycleXML reads a LifecycleConfiguration document, including
+// noncurrent expiration, transitions, abort-incomplete-multipart, tag and
+// size filters, and ExpiredObjectDeleteMarker.
 func ParseLifecycleXML(data []byte) ([]metadata.LifecycleRule, error) {
 	return parseLifecycleXML(data)
 }
 
 func parseLifecycleXML(data []byte) ([]metadata.LifecycleRule, error) {
-	dec := xml.NewDecoder(strings.NewReader(string(data)))
+	if err := rejectUnknownLifecycleElements(data); err != nil {
+		return nil, err
+	}
+	var cfg LifecycleConfiguration
+	if err := xml.Unmarshal(data, &cfg); err != nil {
+		return nil, fmt.Errorf("malformed lifecycle xml")
+	}
 	var rules []metadata.LifecycleRule
-	var cur *lcRule
-	var stack []string
-	for {
-		tok, err := dec.Token()
-		if err == io.EOF {
-			break
-		}
+	for _, xr := range cfg.Rules {
+		rule, err := lifecycleRuleFromXML(xr)
 		if err != nil {
-			return nil, fmt.Errorf("malformed lifecycle xml")
+			return nil, err
 		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			local := t.Name.Local
-			stack = append(stack, local)
-			if local == "Rule" {
-				cur = &lcRule{}
-			}
-			if cur == nil {
-				continue
-			}
-			switch local {
-			case "Transition", "NoncurrentVersionExpiration", "NoncurrentVersionTransition", "AbortIncompleteMultipartUpload", "ExpiredObjectDeleteMarker", "Tag", "ObjectSizeGreaterThan", "ObjectSizeLessThan":
-				return nil, fmt.Errorf("unsupported lifecycle rule")
-			}
-			if local == "Date" && len(stack) >= 2 && stack[len(stack)-2] == "Expiration" {
-				return nil, fmt.Errorf("unsupported lifecycle rule")
-			}
-		case xml.EndElement:
-			if t.Name.Local == "Rule" && cur != nil {
-				rule, err := cur.done()
-				if err != nil {
-					return nil, err
-				}
-				rules = append(rules, rule)
-				cur = nil
-			}
-			if len(stack) > 0 {
-				stack = stack[:len(stack)-1]
-			}
-		case xml.CharData:
-			if cur == nil {
-				continue
-			}
-			text := strings.TrimSpace(string(t))
-			if text == "" || len(stack) == 0 {
-				continue
-			}
-			path := strings.Join(stack, "/")
-			switch {
-			case strings.HasSuffix(path, "/Rule/ID"):
-				cur.id = text
-			case strings.HasSuffix(path, "/Rule/Status"):
-				cur.status = text
-			case strings.HasSuffix(path, "/Rule/Prefix"):
-				cur.legacy = text
-				cur.hasLegacy = true
-			case strings.HasSuffix(path, "/Filter/Prefix"), strings.HasSuffix(path, "/And/Prefix"):
-				cur.filter = text
-				cur.hasFilter = true
-			case strings.HasSuffix(path, "/Expiration/Days"):
-				n, err := strconv.Atoi(text)
-				if err != nil {
-					return nil, fmt.Errorf("malformed lifecycle xml")
-				}
-				cur.days = n
-				cur.hasDays = true
-			}
-		}
+		rules = append(rules, rule)
+	}
+	if err := metadata.ValidateLifecycleRules(rules); err != nil {
+		return nil, err
 	}
 	return rules, nil
 }
 
-type lcRule struct {
-	id, status, legacy, filter string
-	days                       int
-	hasLegacy, hasFilter       bool
-	hasDays                    bool
+func rejectUnknownLifecycleElements(data []byte) error {
+	dec := xml.NewDecoder(strings.NewReader(string(data)))
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("malformed lifecycle xml")
+		}
+		start, ok := tok.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		switch start.Name.Local {
+		case "LifecycleConfiguration", "Rule", "ID", "Prefix", "Filter", "And", "Tag", "Key", "Value",
+			"ObjectSizeGreaterThan", "ObjectSizeLessThan", "Status",
+			"Expiration", "Days", "Date", "ExpiredObjectDeleteMarker",
+			"NoncurrentVersionExpiration", "NoncurrentDays", "NewerNoncurrentVersions",
+			"NoncurrentVersionTransition", "Transition", "StorageClass",
+			"AbortIncompleteMultipartUpload", "DaysAfterInitiation":
+		default:
+			return fmt.Errorf("unsupported lifecycle rule")
+		}
+	}
 }
 
-func (c *lcRule) done() (metadata.LifecycleRule, error) {
-	if c.hasLegacy && c.hasFilter {
+func lifecycleRuleFromXML(xr LifecycleRule) (metadata.LifecycleRule, error) {
+	status := strings.TrimSpace(xr.Status)
+	if status != "" && !strings.EqualFold(status, "Enabled") && !strings.EqualFold(status, "Disabled") {
 		return metadata.LifecycleRule{}, fmt.Errorf("unsupported lifecycle rule")
 	}
-	if !c.hasDays || c.days < 1 {
+	if xr.Prefix != "" && xr.Filter != nil {
 		return metadata.LifecycleRule{}, fmt.Errorf("unsupported lifecycle rule")
 	}
-	prefix := c.filter
-	if c.hasLegacy {
-		prefix = c.legacy
-	}
-	id := c.id
+	id := strings.TrimSpace(xr.ID)
 	if id == "" {
 		id = newLifecycleRuleID()
 	}
-	return metadata.LifecycleRule{
-		ID:             id,
-		Name:           id,
-		Prefix:         prefix,
-		Enabled:        strings.EqualFold(c.status, "Enabled"),
-		Action:         metadata.LifecycleExpire,
-		ExpirationDays: c.days,
-	}, nil
+	rule := metadata.LifecycleRule{
+		ID:      id,
+		Name:    id,
+		Prefix:  xr.Prefix,
+		Enabled: status == "" || strings.EqualFold(status, "Enabled"),
+	}
+	if xr.Filter != nil {
+		rule.Filter = lifecycleFilterFromXML(xr.Filter)
+		rule.Prefix = rule.FilterPrefix()
+	} else if xr.Prefix != "" {
+		rule.Filter = &metadata.LifecycleFilter{Prefix: xr.Prefix}
+	}
+	if xr.Expiration != nil {
+		exp := &metadata.LifecycleExpiration{Days: xr.Expiration.Days, Date: xr.Expiration.Date}
+		if xr.Expiration.ExpiredObjectDeleteMarker != nil {
+			exp.ExpiredObjectDeleteMarker = *xr.Expiration.ExpiredObjectDeleteMarker
+		}
+		rule.Expiration = exp
+	}
+	if xr.NoncurrentVersionExpiration != nil {
+		rule.NoncurrentVersionExpiration = &metadata.LifecycleNoncurrentExpiration{
+			NoncurrentDays:          xr.NoncurrentVersionExpiration.NoncurrentDays,
+			NewerNoncurrentVersions: xr.NoncurrentVersionExpiration.NewerNoncurrentVersions,
+		}
+	}
+	if xr.Transition != nil {
+		rule.Transition = &metadata.LifecycleTransitionRule{
+			Days:         xr.Transition.Days,
+			Date:         xr.Transition.Date,
+			StorageClass: xr.Transition.StorageClass,
+		}
+	}
+	if xr.NoncurrentVersionTransition != nil {
+		rule.NoncurrentVersionTransition = &metadata.LifecycleNoncurrentTransitionRule{
+			NoncurrentDays:          xr.NoncurrentVersionTransition.NoncurrentDays,
+			NewerNoncurrentVersions: xr.NoncurrentVersionTransition.NewerNoncurrentVersions,
+			StorageClass:            xr.NoncurrentVersionTransition.StorageClass,
+		}
+	}
+	if xr.AbortIncompleteMultipartUpload != nil {
+		rule.AbortIncompleteMultipartUpload = &metadata.LifecycleAbortUpload{
+			DaysAfterInitiation: xr.AbortIncompleteMultipartUpload.DaysAfterInitiation,
+		}
+	}
+	return metadata.NormalizeLifecycleRule(rule), nil
+}
+
+func lifecycleFilterFromXML(xf *LifecycleFilter) *metadata.LifecycleFilter {
+	if xf == nil {
+		return nil
+	}
+	out := &metadata.LifecycleFilter{
+		Prefix:                xf.Prefix,
+		ObjectSizeGreaterThan: xf.ObjectSizeGreaterThan,
+		ObjectSizeLessThan:    xf.ObjectSizeLessThan,
+	}
+	if xf.Tag != nil {
+		out.Tag = &metadata.LifecycleTag{Key: xf.Tag.Key, Value: xf.Tag.Value}
+	}
+	if xf.And != nil {
+		and := &metadata.LifecycleFilterAnd{
+			Prefix:                xf.And.Prefix,
+			ObjectSizeGreaterThan: xf.And.ObjectSizeGreaterThan,
+			ObjectSizeLessThan:    xf.And.ObjectSizeLessThan,
+		}
+		for _, tag := range xf.And.Tag {
+			and.Tags = append(and.Tags, metadata.LifecycleTag{Key: tag.Key, Value: tag.Value})
+		}
+		out.And = and
+	}
+	return out
 }
 
 func lifecycleRulesToXML(rules []metadata.LifecycleRule) LifecycleConfiguration {
 	cfg := LifecycleConfiguration{Xmlns: xmlNS}
-	for _, r := range rules {
+	for _, raw := range rules {
+		r := metadata.NormalizeLifecycleRule(raw)
 		id := r.ID
 		if id == "" {
 			id = r.Name
@@ -344,17 +415,75 @@ func lifecycleRulesToXML(rules []metadata.LifecycleRule) LifecycleConfiguration 
 		if r.Enabled {
 			status = "Enabled"
 		}
-		xr := LifecycleRule{
-			ID:         id,
-			Status:     status,
-			Expiration: &LifecycleExpiration{Days: r.ExpirationDays},
-		}
-		if r.Prefix != "" {
+		xr := LifecycleRule{ID: id, Status: status}
+		if r.Filter != nil {
+			xr.Filter = lifecycleFilterToXML(r.Filter)
+		} else if r.Prefix != "" {
 			xr.Filter = &LifecycleFilter{Prefix: r.Prefix}
+		} else {
+			xr.Filter = &LifecycleFilter{}
+		}
+		if r.Expiration != nil {
+			xr.Expiration = &LifecycleExpiration{Days: r.Expiration.Days, Date: r.Expiration.Date}
+			if r.Expiration.ExpiredObjectDeleteMarker {
+				v := true
+				xr.Expiration.ExpiredObjectDeleteMarker = &v
+			}
+		}
+		if r.NoncurrentVersionExpiration != nil {
+			xr.NoncurrentVersionExpiration = &LifecycleNoncurrentExpiration{
+				NoncurrentDays:          r.NoncurrentVersionExpiration.NoncurrentDays,
+				NewerNoncurrentVersions: r.NoncurrentVersionExpiration.NewerNoncurrentVersions,
+			}
+		}
+		if r.Transition != nil {
+			xr.Transition = &LifecycleTransition{
+				Days:         r.Transition.Days,
+				Date:         r.Transition.Date,
+				StorageClass: metadata.S3StorageClassDisplay(r.Transition.StorageClass),
+			}
+		}
+		if r.NoncurrentVersionTransition != nil {
+			xr.NoncurrentVersionTransition = &LifecycleNoncurrentTransition{
+				NoncurrentDays:          r.NoncurrentVersionTransition.NoncurrentDays,
+				NewerNoncurrentVersions: r.NoncurrentVersionTransition.NewerNoncurrentVersions,
+				StorageClass:            metadata.S3StorageClassDisplay(r.NoncurrentVersionTransition.StorageClass),
+			}
+		}
+		if r.AbortIncompleteMultipartUpload != nil {
+			xr.AbortIncompleteMultipartUpload = &LifecycleAbortMultipart{
+				DaysAfterInitiation: r.AbortIncompleteMultipartUpload.DaysAfterInitiation,
+			}
 		}
 		cfg.Rules = append(cfg.Rules, xr)
 	}
 	return cfg
+}
+
+func lifecycleFilterToXML(f *metadata.LifecycleFilter) *LifecycleFilter {
+	if f == nil {
+		return &LifecycleFilter{}
+	}
+	out := &LifecycleFilter{
+		Prefix:                f.Prefix,
+		ObjectSizeGreaterThan: f.ObjectSizeGreaterThan,
+		ObjectSizeLessThan:    f.ObjectSizeLessThan,
+	}
+	if f.Tag != nil {
+		out.Tag = &LifecycleTag{Key: f.Tag.Key, Value: f.Tag.Value}
+	}
+	if f.And != nil {
+		and := &LifecycleFilterAnd{
+			Prefix:                f.And.Prefix,
+			ObjectSizeGreaterThan: f.And.ObjectSizeGreaterThan,
+			ObjectSizeLessThan:    f.And.ObjectSizeLessThan,
+		}
+		for _, tag := range f.And.Tags {
+			and.Tag = append(and.Tag, LifecycleTag{Key: tag.Key, Value: tag.Value})
+		}
+		out.And = and
+	}
+	return out
 }
 
 // MarshalXML writes versions and delete markers in list order.

@@ -35,6 +35,10 @@
 | Онбординг | [getting-started/ru/onboarding.md](getting-started/ru/onboarding.md) | [getting-started/en/onboarding.md](getting-started/en/onboarding.md) |
 | Сценарии | [use-cases/README.md](use-cases/README.md) | тот же хаб, страница сценария на EN и RU |
 | Совместимость S3 | [ru/compatibility.md](ru/compatibility.md) | [compatibility.md](compatibility.md) |
+| Veeam v12 | [integrations/ru/veeam-v12.md](integrations/ru/veeam-v12.md) | [integrations/en/veeam-v12.md](integrations/en/veeam-v12.md) |
+| pgBackRest | [integrations/ru/pgbackrest.md](integrations/ru/pgbackrest.md) | [integrations/en/pgbackrest.md](integrations/en/pgbackrest.md) |
+| restic и Kopia | [integrations/ru/restic-kopia.md](integrations/ru/restic-kopia.md) | [integrations/en/restic-kopia.md](integrations/en/restic-kopia.md) |
+| ClickHouse S3 | [integrations/ru/clickhouse-s3.md](integrations/ru/clickhouse-s3.md) | [integrations/en/clickhouse-s3.md](integrations/en/clickhouse-s3.md) |
 
 ---
 

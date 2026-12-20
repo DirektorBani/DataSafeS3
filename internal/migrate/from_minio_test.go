@@ -107,7 +107,7 @@ func TestFromMinIORefusesWidenedLifecycle(t *testing.T) {
 	bucket := "wide"
 	mustStatus(t, srcURL, srcCreds, http.MethodPut, "/"+bucket, "", nil, http.StatusOK)
 	mustStatus(t, srcURL, srcCreds, http.MethodPut, "/"+bucket+"/hello.txt", "hi", nil, http.StatusOK)
-	bad := `<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Rule><ID>nc</ID><Filter><Prefix>logs/</Prefix></Filter><Status>Enabled</Status><NoncurrentVersionExpiration><NoncurrentDays>3</NoncurrentDays></NoncurrentVersionExpiration></Rule></LifecycleConfiguration>`
+	bad := `<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Rule><ID>nc</ID><Filter><Prefix>logs/</Prefix></Filter><Status>Enabled</Status></Rule></LifecycleConfiguration>`
 	mustStatus(t, srcURL, srcCreds, http.MethodPut, "/"+bucket+"?lifecycle", bad, nil, http.StatusBadRequest)
 	wrapped := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Query().Has("lifecycle") {

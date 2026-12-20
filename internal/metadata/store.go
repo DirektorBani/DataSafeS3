@@ -18,19 +18,13 @@ var (
 	ErrQuotaExceeded   = errors.New("quota exceeded")
 )
 
-type LifecycleRule struct {
-	ID             string `json:"id"`
-	Name           string `json:"name,omitempty"`
-	Prefix         string `json:"prefix,omitempty"`
-	Action         string `json:"action,omitempty"` // expire, abort_multipart, expire_noncurrent
-	ExpirationDays int    `json:"expiration_days"`
-	Enabled        bool   `json:"enabled"`
-}
-
 const (
-	LifecycleExpire           = "expire"
-	LifecycleAbortMultipart   = "abort_multipart"
-	LifecycleExpireNoncurrent = "expire_noncurrent"
+	LifecycleExpire                    = "expire"
+	LifecycleAbortMultipart            = "abort_multipart"
+	LifecycleExpireNoncurrent          = "expire_noncurrent"
+	LifecycleTransition                = "transition"
+	LifecycleNoncurrentTransition      = "noncurrent_transition"
+	LifecycleExpiredObjectDeleteMarker = "expired_delete_marker"
 )
 
 type BucketRecord struct {

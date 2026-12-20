@@ -53,6 +53,21 @@ export type ObjectRow = {
   created_at?: string;
 };
 
+export type LifecycleTag = { key: string; value: string };
+
+export type LifecycleFilter = {
+  prefix?: string;
+  tag?: LifecycleTag;
+  and?: {
+    prefix?: string;
+    tags?: LifecycleTag[];
+    object_size_greater_than?: number;
+    object_size_less_than?: number;
+  };
+  object_size_greater_than?: number;
+  object_size_less_than?: number;
+};
+
 export type LifecycleRule = {
   id: string;
   name?: string;
@@ -60,6 +75,12 @@ export type LifecycleRule = {
   action?: string;
   expiration_days: number;
   enabled: boolean;
+  filter?: LifecycleFilter;
+  expiration?: { days?: number; date?: string; expired_object_delete_marker?: boolean };
+  noncurrent_version_expiration?: { noncurrent_days: number; newer_noncurrent_versions?: number };
+  noncurrent_version_transition?: { noncurrent_days: number; newer_noncurrent_versions?: number; storage_class: string };
+  transition?: { days?: number; date?: string; storage_class: string };
+  abort_incomplete_multipart_upload?: { days_after_initiation: number };
 };
 
 export type QuotaInfo = {
