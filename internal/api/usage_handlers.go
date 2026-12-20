@@ -261,7 +261,15 @@ func (s *Server) handleUpdateBucketSettings(w http.ResponseWriter, r *http.Reque
 		rec.MaxObjects = *req.MaxObjects
 	}
 	if req.LifecycleRules != nil {
-		rec.LifecycleRules = req.LifecycleRules
+		normalized := make([]metadata.LifecycleRule, 0, len(req.LifecycleRules))
+		for _, rule := range req.LifecycleRules {
+			normalized = append(normalized, metadata.NormalizeLifecycleRule(rule))
+		}
+		if err := metadata.ValidateLifecycleRules(normalized); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		rec.LifecycleRules = normalized
 	}
 	if rec.ObjectLock {
 		if (req.Versioning != nil && !*req.Versioning) || (req.VersioningSuspended != nil && *req.VersioningSuspended) {

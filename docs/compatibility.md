@@ -6,7 +6,7 @@
 
 DataSafeS3 speaks the S3 HTTP API that backup tools and artifact stores use on a single node: path-style URLs, SigV4, and Bolt metadata with no extra database. It is not a complete implementation of every Amazon S3 API.
 
-The automated check is `go test ./internal/api/s3/ -run TestS3ClientCompatibility`. It runs whichever of `aws`, `mc`, `rclone`, and `restic` are on `PATH`. CI sets `S3_COMPAT_REQUIRE=aws,mc,rclone,restic` so a missing client fails the job. `TestAWSSDKDeleteObjects` calls `DeleteObjects` through aws-sdk-go-v2.
+The automated check is `go test ./internal/api/s3/ -run TestS3ClientCompatibility`. It runs whichever of `aws`, `mc`, `rclone`, and `restic` are on `PATH`. CI sets `S3_COMPAT_REQUIRE=aws,mc,rclone,restic` so a missing client fails the job. `TestAWSSDKDeleteObjects` calls `DeleteObjects` through aws-sdk-go-v2. Backup workflows are covered by `go test ./internal/api/s3/ -run TestBackupWorkflowCompatibility`.
 
 ## Clients exercised
 
@@ -17,6 +17,10 @@ The automated check is `go test ./internal/api/s3/ -run TestS3ClientCompatibilit
 | rclone | `copyto`, `ls`, `delete` against provider `Other` | Expected to pass |
 | restic | `init`, `backup`, `snapshots`, `forget --prune` | Expected to pass |
 | aws-sdk-go-v2 | `CreateBucket`, `PutObject`, `DeleteObjects`, `GetObject` | Unit test, always runs |
+| Veeam v12 pattern | Object Lock bucket, retention, versions, lifecycle abort/noncurrent | Protocol test, always runs. Guide: [integrations/en/veeam-v12.md](integrations/en/veeam-v12.md) |
+| pgBackRest pattern | Prefix list, put/get, multipart | Protocol test, always runs. Guide: [integrations/en/pgbackrest.md](integrations/en/pgbackrest.md) |
+| restic / Kopia pattern | Repository layout, list, `DeleteObjects` | Protocol test, always runs. Guide: [integrations/en/restic-kopia.md](integrations/en/restic-kopia.md) |
+| ClickHouse S3 disk | Range GET, HEAD, multipart, prefix list | Protocol test, always runs. Guide: [integrations/en/clickhouse-s3.md](integrations/en/clickhouse-s3.md) |
 
 `s3 rm --recursive`, `mc rm --recursive`, rclone deletes, and restic prune depend on `POST /{bucket}?delete` (DeleteObjects). That call was HTTP 405 before 1.7.0.
 
@@ -37,7 +41,7 @@ The automated check is `go test ./internal/api/s3/ -run TestS3ClientCompatibilit
 | Presigned PUT | Partial. `Content-Type` may be unsigned. Presigned DELETE is rejected |
 | Bucket and object encryption headers (`AES256`, `aws:kms`) | Yes. `aws:kms` uses Vault Transit only when that provider is configured; otherwise the local server key |
 | Object Lock, retention, legal hold | Yes. `x-amz-bypass-governance-retention: true` plus `s3:BypassGovernanceRetention` skips GOVERNANCE. COMPLIANCE and legal hold are not skipped |
-| Lifecycle expiration by prefix | Yes. Transition, noncurrent expiration, and tag filters are rejected |
+| Lifecycle | Yes. Prefix, tag, `And`, and size filters; current and noncurrent expiration (`NewerNoncurrentVersions`); `ExpiredObjectDeleteMarker`; `AbortIncompleteMultipartUpload`; transition of current and noncurrent versions between Hot/`STANDARD`, Warm/`STANDARD_IA`, and Cold/`GLACIER` |
 | Bucket notification configuration | Stored and delivered through the outbox when a sink is configured |
 | Server-side checksum trailers on aws-chunked uploads (CRC32, CRC32C, SHA-1, SHA-256, CRC64NVME) | Yes |
 | Object ACLs, bucket ACLs, S3 website, CORS API, select, restore, replication configuration API, inventory configuration API, accelerate, requester pays, object lambda | No |

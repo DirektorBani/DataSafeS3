@@ -4,7 +4,7 @@ English: [compatibility.md](../compatibility.md).
 
 DataSafeS3 говорит на HTTP API S3, которым пользуются программы резервного копирования и хранилища артефактов на одном узле: path-style URL, SigV4, метаданные Bolt без отдельной базы. Это не полная реализация каждого метода Amazon S3.
 
-Автоматическая проверка: `go test ./internal/api/s3/ -run TestS3ClientCompatibility`. Она запускает те из `aws`, `mc`, `rclone` и `restic`, что есть в `PATH`. CI задаёт `S3_COMPAT_REQUIRE=aws,mc,rclone,restic`, и отсутствующий клиент роняет задание. `TestAWSSDKDeleteObjects` вызывает DeleteObjects через aws-sdk-go-v2.
+Автоматическая проверка: `go test ./internal/api/s3/ -run TestS3ClientCompatibility`. Она запускает те из `aws`, `mc`, `rclone` и `restic`, что есть в `PATH`. CI задаёт `S3_COMPAT_REQUIRE=aws,mc,rclone,restic`, и отсутствующий клиент роняет задание. `TestAWSSDKDeleteObjects` вызывает DeleteObjects через aws-sdk-go-v2. Сценарии резервного копирования проверяет `go test ./internal/api/s3/ -run TestBackupWorkflowCompatibility`.
 
 ## Клиенты
 
@@ -15,6 +15,10 @@ DataSafeS3 говорит на HTTP API S3, которым пользуются 
 | rclone | `copyto`, `ls`, `delete` у провайдера `Other` | ожидается успех |
 | restic | `init`, `backup`, `snapshots`, `forget --prune` | ожидается успех |
 | aws-sdk-go-v2 | `CreateBucket`, `PutObject`, `DeleteObjects`, `GetObject` | модульный тест, идёт всегда |
+| Сценарий Veeam v12 | бакет Object Lock, retention, версии, lifecycle abort/noncurrent | протокольный тест, идёт всегда. Руководство: [integrations/ru/veeam-v12.md](../integrations/ru/veeam-v12.md) |
+| Сценарий pgBackRest | список по префиксу, put/get, составная загрузка | протокольный тест, идёт всегда. Руководство: [integrations/ru/pgbackrest.md](../integrations/ru/pgbackrest.md) |
+| Сценарий restic / Kopia | раскладка репозитория, список, `DeleteObjects` | протокольный тест, идёт всегда. Руководство: [integrations/ru/restic-kopia.md](../integrations/ru/restic-kopia.md) |
+| Диск ClickHouse S3 | Range GET, HEAD, составная загрузка, список по префиксу | протокольный тест, идёт всегда. Руководство: [integrations/ru/clickhouse-s3.md](../integrations/ru/clickhouse-s3.md) |
 
 `s3 rm --recursive`, `mc rm --recursive`, удаления rclone и prune restic зависят от `POST /{bucket}?delete` (DeleteObjects). До 1.7.0 этот вызов отвечал HTTP 405.
 
@@ -35,7 +39,7 @@ DataSafeS3 говорит на HTTP API S3, которым пользуются 
 | Предподписанный PUT | частично. `Content-Type` может быть не подписан. Предподписанный DELETE отклоняется |
 | Заголовки шифрования бакета и объекта (`AES256`, `aws:kms`) | да. `aws:kms` использует Vault Transit только когда провайдер настроен, иначе ключ сервера |
 | Object Lock, срок хранения, юридическое удержание | да. `x-amz-bypass-governance-retention: true` и право `s3:BypassGovernanceRetention` обходят GOVERNANCE. COMPLIANCE и удержание не обходятся |
-| Истечение жизненного цикла по префиксу | да. Переход, истечение нетекущих версий и фильтр по меткам отклоняются |
+| Жизненный цикл | да. Фильтры по префиксу, метке, `And` и размеру; истечение текущих и нетекущих версий (`NewerNoncurrentVersions`); `ExpiredObjectDeleteMarker`; `AbortIncompleteMultipartUpload`; переход текущих и нетекущих версий между Hot/`STANDARD`, Warm/`STANDARD_IA` и Cold/`GLACIER` |
 | Конфигурация уведомлений бакета | сохраняется и доставляется через очередь, когда приёмник настроен |
 | Хвостовые контрольные суммы aws-chunked (CRC32, CRC32C, SHA-1, SHA-256, CRC64NVME) | да |
 | ACL объекта и бакета, сайт S3, API CORS, select, restore, API конфигурации репликации и инвентаризации, accelerate, requester pays, object lambda | нет |
