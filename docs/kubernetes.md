@@ -61,7 +61,7 @@ A PodDisruptionBudget is on by default (`maxUnavailable: 1`). NetworkPolicy and 
 
 Use an external database by leaving `postgres.enabled` false and setting `postgres.external.host` plus `postgres.external.existingSecret` (key `password`). `cluster.enabled` fails the render when neither a bundled nor an external database is configured.
 
-This is the same clustering the process already implements. It is not automatic failover across availability zones, and it is not erasure coding across nodes.
+This is the same clustering the process already implements. Multi-node erasure uses `values-erasure.yaml` (six pods, 4+2 Reed-Solomon); see [erasure](operations-guide/en/erasure.md).
 
 ## Checks
 

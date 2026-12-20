@@ -40,18 +40,34 @@ type ObjectBackendConfig struct {
 	DataDir   string
 	ReadOnly  bool
 	Backend   string // fs|erasure
-	Layout    string // dev|production
+	Layout    string // dev|lab|production|N+M
 	Paths     []string
 	HealEvery time.Duration
+	NodeID    string
+	Peers     map[string]string
+	PeerToken string
+	PoolID    string
+	PoolFile  string
+	TLSCert   string
+	TLSKey    string
+	TLSCA     string
 }
 
 // ObjectBackendFromEnv builds config from environment variables.
 func ObjectBackendFromEnv(dataDir string, readOnly bool) ObjectBackendConfig {
 	cfg := ObjectBackendConfig{
-		DataDir:  dataDir,
-		ReadOnly: readOnly,
-		Backend:  strings.ToLower(strings.TrimSpace(os.Getenv("STORAGE_OBJECT_BACKEND"))),
-		Layout:   strings.ToLower(strings.TrimSpace(os.Getenv("STORAGE_ERASURE_LAYOUT"))),
+		DataDir:   dataDir,
+		ReadOnly:  readOnly,
+		Backend:   strings.ToLower(strings.TrimSpace(os.Getenv("STORAGE_OBJECT_BACKEND"))),
+		Layout:    strings.ToLower(strings.TrimSpace(os.Getenv("STORAGE_ERASURE_LAYOUT"))),
+		NodeID:    strings.TrimSpace(os.Getenv("STORAGE_ERASURE_NODE_ID")),
+		PeerToken: strings.TrimSpace(os.Getenv("STORAGE_ERASURE_PEER_TOKEN")),
+		PoolID:    strings.TrimSpace(os.Getenv("STORAGE_ERASURE_POOL_ID")),
+		PoolFile:  strings.TrimSpace(os.Getenv("STORAGE_ERASURE_POOL_FILE")),
+		TLSCert:   strings.TrimSpace(os.Getenv("STORAGE_ERASURE_TLS_CERT")),
+		TLSKey:    strings.TrimSpace(os.Getenv("STORAGE_ERASURE_TLS_KEY")),
+		TLSCA:     strings.TrimSpace(os.Getenv("STORAGE_ERASURE_TLS_CA")),
+		Peers:     map[string]string{},
 	}
 	if cfg.Backend == "" {
 		cfg.Backend = "fs"
@@ -59,17 +75,29 @@ func ObjectBackendFromEnv(dataDir string, readOnly bool) ObjectBackendConfig {
 	if cfg.Layout == "" {
 		cfg.Layout = "dev"
 	}
+	if cfg.NodeID == "" {
+		cfg.NodeID = strings.TrimSpace(os.Getenv("STORAGE_NODE_ID"))
+	}
 	if raw := strings.TrimSpace(os.Getenv("STORAGE_ERASURE_DATA_PATHS")); raw != "" {
 		for _, p := range strings.Split(raw, ",") {
 			p = strings.TrimSpace(p)
 			if p == "" {
 				continue
 			}
-			if idx := strings.Index(p, ":"); idx > 0 && !strings.Contains(p, `\`) && !strings.Contains(p[1:idx], `\`) {
-				// nodeId:path — use path portion only for local dev.
-				p = strings.TrimSpace(p[idx+1:])
-			}
 			cfg.Paths = append(cfg.Paths, p)
+		}
+	}
+	if raw := strings.TrimSpace(os.Getenv("STORAGE_ERASURE_PEERS")); raw != "" {
+		for _, part := range strings.Split(raw, ",") {
+			part = strings.TrimSpace(part)
+			if part == "" {
+				continue
+			}
+			id, url, ok := strings.Cut(part, "=")
+			if !ok {
+				continue
+			}
+			cfg.Peers[strings.TrimSpace(id)] = strings.TrimSpace(url)
 		}
 	}
 	heal := 5 * time.Minute

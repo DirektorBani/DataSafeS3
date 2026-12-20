@@ -14,7 +14,7 @@ Community Edition DataSafeS3 — **single-node по умолчанию**. Ниж
 | Federation (multi-cluster) | **Реализовано** | GetObject/List proxy; peer привязан к **кластеру** — [trusted clusters](./trusted-clusters.md) |
 | Trusted cluster pairing + repl | **Lab (v1.1.0)** | mTLS, join token — [руководство](./trusted-clusters.md) |
 | Read replicas Postgres | **Реализовано** | `STORAGE_POSTGRES_READ_REPLICA_DSN` для list/search/count |
-| Multi-AZ / erasure coding | **Lab foundation (v1.1)** | `STORAGE_OBJECT_BACKEND=erasure`; локальная lab-проверка, не production multi-AZ |
+| Multi-node erasure coding | **Реализовано** | Пулы Рида–Соломона (`2+1`, `4+2`, `6+2`, `8+4`), кворум, heal, расширение — [erasure](./erasure.md) |
 
 Не предполагайте автоматический failover или production multi-AZ durability без сверки с [архитектурой](../../ru/context/architecture.md). HA v2 в v1.1.0 — **CE lab foundation**, не production Patroni/auto-failover cluster.
 
@@ -64,25 +64,16 @@ Community Edition DataSafeS3 — **single-node по умолчанию**. Ниж
 | **Federation (MVP)** | Реализовано | Peer с **cluster_id**; GetObject/List — [user guide](../../ru/user-guide/08-federation-i-cluster.md) |
 | **Trusted clusters** | Lab (v1.1.0) | mTLS pairing, repl — [trusted-clusters.md](./trusted-clusters.md) |
 | **Read replicas** | Реализовано | `STORAGE_POSTGRES_READ_REPLICA_DSN` |
-| **Erasure object backend** | Lab foundation (v1.1) | `STORAGE_OBJECT_BACKEND=erasure`, paths через `STORAGE_ERASURE_DATA_PATHS` |
+| **Erasure object backend** | Реализовано | Multi-node пулы Рида–Соломона — [erasure](./erasure.md) |
 | **Site replication (peer)** | Реализовано (v1.1) | DataSafeS3↔DataSafeS3 async; `STORAGE_SITE_REPLICATION_ENABLED=true` |
 | **Leader lock (single writer)** | Реализовано (v1.1) | `STORAGE_HA_ENABLED=true` + таблица Postgres `ha_leader_lock` |
 | **Скриптовый promote** | Лабораторный скрипт | `scripts/ha/promote.sh` ограждает старый primary и вызывает `pg_promote`. Это не автоматический multi-AZ. [Аварийное восстановление](./disaster-recovery.md) |
 
-## Erasure object backend (v1.1)
+## Erasure object backend
 
-Задаётся на `storage-server`:
+Production multi-node erasure описан в [erasure.md](./erasure.md). Задайте `STORAGE_OBJECT_BACKEND=erasure` и схему, например `STORAGE_ERASURE_LAYOUT=4+2`. Multi-node Compose: `deploy/compose/docker-compose.erasure-multinode.yml`. Helm: `values-erasure.yaml`.
 
-| Переменная | Default | Описание |
-|------------|---------|----------|
-| `STORAGE_OBJECT_BACKEND` | `fs` | `fs` или `erasure` |
-| `STORAGE_ERASURE_LAYOUT` | `dev` | `dev` (2+1 XOR) или `production` (4+2 Reed-Solomon) |
-| `STORAGE_ERASURE_DATA_PATHS` | — | Корни shard-хранилищ через запятую (минимум data+parity paths) |
-| `STORAGE_ERASURE_HEAL_INTERVAL` | `5m` | Интервал фонового heal |
-
-Lab compose: `deploy/compose/docker-compose.ha-erasure.yml` + `scripts/ha/test-erasure-backend.ps1`. Профиль `production` 4+2 — реализационная основа для future hardening; перед production-данными нужны собственные failure drills.
-
-Prometheus: `datasafe_erasure_degraded_shard_sets`, `datasafe_erasure_heal_bytes_total`.
+Legacy однопроцессные лабораторные тома (`dev` / `lab` XOR) по-прежнему читаются. Lab compose: `deploy/compose/docker-compose.ha-erasure.yml`.
 
 Legacy **storage-server-standby** (shared FS + read-only API) для новых HA-инсталляций считается устаревающим паттерном — предпочтительны erasure + metadata failover.
 

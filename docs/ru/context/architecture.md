@@ -6,7 +6,7 @@
 
 ## Single-node по умолчанию
 
-Community Edition по умолчанию — **один процесс `storage-server`** на одном хосте. Опциональные **паттерны HA v2 lab** (erasure backend, PostgreSQL leader lock, site replication, read-only standby, скрипты failover, Helm `values-ha.yaml`) документированы для метаданных и DR — без production erasure multi-AZ на петабайты. См. [масштабирование](../../operations-guide/ru/scaling.md) и [эталон 2-node](../../operations-guide/ru/reference-deployment-2node.md).
+Community Edition по умолчанию — **один процесс `storage-server`** на одном хосте. Опциональные паттерны HA (PostgreSQL leader lock, site replication, read-only standby, скрипты failover, Helm `values-ha.yaml`) покрывают метаданные и DR. Production multi-node erasure описан в [erasure](../../operations-guide/ru/erasure.md). См. также [масштабирование](../../operations-guide/ru/scaling.md) и [эталон 2-node](../../operations-guide/ru/reference-deployment-2node.md).
 
 | Возможность | Статус в Community Edition |
 |-------------|----------------------------|
@@ -17,9 +17,9 @@ Community Edition по умолчанию — **один процесс `storage
 | Teams admin API + консоль | **Реализовано** |
 | Bearer token для metrics | **Реализовано** — `STORAGE_METRICS_TOKEN` |
 | HA метаданных (реплики Postgres + failover) | **Частично** — ручной promote; маршрутизация list на read replica |
-| HA v2 lab foundation | **Реализовано (lab)** — erasure backend, leader lock, site replication scripts |
+| HA v2 foundation | **Реализовано** — leader lock, site replication scripts |
 | Read-only standby `storage-server` | **Реализовано** — `STORAGE_READ_ONLY`, `deploy/compose/docker-compose.ha.yml` |
-| Erasure coding / multi-AZ | **Lab foundation** — `STORAGE_OBJECT_BACKEND=erasure`; не production multi-AZ |
+| Erasure coding / multi-node | **Реализовано** — пулы Рида–Соломона, кворум, heal, расширение; см. [erasure](../../operations-guide/ru/erasure.md) |
 | STS session tokens (scoped S3) | **Реализовано** — `POST /api/v1/sts/assume-role`; credentials привязаны к вызывающему пользователю; `X-Amz-Security-Token` в SigV4 |
 | Уведомления о событиях | **Реализовано** — долговечный outbox для Admin API и событий объектов S3 SigV4, webhook консоли, уведомлений бакета и опционального NATS (`STORAGE_NATS_URL`, ack JetStream если stream покрывает субъект); см. [outbox](../../operations-guide/ru/event-outbox.md) |
 

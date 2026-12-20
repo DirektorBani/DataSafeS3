@@ -6,15 +6,15 @@ import (
 	reedsolomon "github.com/klauspost/reedsolomon"
 )
 
-// RSCodec implements 4+2 Reed-Solomon erasure coding (production profile).
+// RSCodec implements Reed-Solomon erasure coding for a configurable N+M layout.
 type RSCodec struct {
 	data   int
 	parity int
 	enc    reedsolomon.Encoder
 }
 
-// ProductionLayout returns the 4 data + 2 parity Reed-Solomon layout.
-func ProductionLayout() Layout { return Layout{DataShards: 4, ParityShards: 2} }
+// ProductionLayout returns the default 4 data + 2 parity Reed-Solomon layout.
+func ProductionLayout() Layout { return Scheme4Plus2() }
 
 // NewRSCodec creates a Reed-Solomon encoder for the given layout.
 func NewRSCodec(layout Layout) (*RSCodec, error) {
@@ -49,9 +49,12 @@ func (c *RSCodec) Decode(shards [][]byte, origLen int) ([]byte, error) {
 	if len(shards) != c.data+c.parity {
 		return nil, ErrInvalidShardCount
 	}
-	if err := c.enc.Reconstruct(shards); err != nil {
+	work := make([][]byte, len(shards))
+	copy(work, shards)
+	if err := c.enc.Reconstruct(work); err != nil {
 		return nil, err
 	}
+	shards = work
 	ok, err := c.enc.Verify(shards)
 	if err != nil {
 		return nil, err

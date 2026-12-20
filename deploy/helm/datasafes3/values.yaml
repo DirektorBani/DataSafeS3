@@ -73,6 +73,16 @@ cluster:
   enabled: false
   replicas: 3
 
+# Production multi-node erasure. Enable with values-erasure.yaml.
+# replicas should be a multiple of data+parity (6 for 4+2).
+erasure:
+  enabled: false
+  layout: "4+2"
+  poolID: default
+  healInterval: 5m
+  peerToken: ""
+  dataPath: /data/erasure
+
 postgres:
   # Bundled single Postgres for a lab or a small HA install.
   enabled: false

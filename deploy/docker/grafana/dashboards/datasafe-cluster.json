@@ -278,6 +278,59 @@
     },
     {
       "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 29 },
+      "id": 21,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [{ "expr": "datasafe_erasure_pool_healthy", "legendFormat": "healthy", "refId": "A" }],
+      "title": "Erasure pool healthy",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": {}, "overrides": [] },
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 29 },
+      "id": 22,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "datasafe_erasure_drives_online", "legendFormat": "drives online", "refId": "A" },
+        { "expr": "datasafe_erasure_drives_offline", "legendFormat": "drives offline", "refId": "B" },
+        { "expr": "datasafe_erasure_nodes_online", "legendFormat": "nodes online", "refId": "C" },
+        { "expr": "datasafe_erasure_nodes_offline", "legendFormat": "nodes offline", "refId": "D" }
+      ],
+      "title": "Erasure drives and nodes",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": {}, "overrides": [] },
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 29 },
+      "id": 23,
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [{ "expr": "datasafe_erasure_degraded_objects", "legendFormat": "degraded objects", "refId": "A" }],
+      "title": "Erasure degraded objects",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percent", "max": 100, "min": 0 }, "overrides": [] },
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 29 },
+      "id": 24,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "datasafe_erasure_rebalance_progress", "legendFormat": "rebalance %", "refId": "A" },
+        { "expr": "datasafe_erasure_heal_in_progress", "legendFormat": "heal running", "refId": "B" }
+      ],
+      "title": "Erasure heal / rebalance",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
       "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
       "gridPos": { "h": 6, "w": 6, "x": 12, "y": 23 },
       "id": 12,
@@ -298,7 +351,7 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 29 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 35 },
       "id": 203,
       "title": "Counts over time",
       "type": "row"
@@ -306,7 +359,7 @@
     {
       "datasource": { "type": "prometheus", "uid": "Prometheus" },
       "fieldConfig": { "defaults": {}, "overrides": [] },
-      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 30 },
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 36 },
       "id": 14,
       "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
       "targets": [

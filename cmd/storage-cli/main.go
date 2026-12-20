@@ -46,6 +46,10 @@ func main() {
 		if err := runMigrate(args[1:]); err != nil {
 			fail(err)
 		}
+	case "erasure":
+		if err := runErasure(args[1:]); err != nil {
+			fail(err)
+		}
 	case "ls":
 		if len(args) < 2 {
 			if err := listBuckets(cfg); err != nil {
@@ -137,6 +141,8 @@ Commands:
   migrate checklist [minio] Print MinIO → DataSafeS3 cutover checklist
   migrate from-minio        Copy buckets from a MinIO-compatible source
   migrate from-minio iam    Import MinIO users, groups, and policies
+  erasure status|heal|rebalance|expand
+                            Erasure pool status, heal, rebalance, online expansion
 
 Environment:
   DATASAFE_ENDPOINT    Default http://127.0.0.1:9000 (alias: S3FORK_ENDPOINT)

@@ -12,6 +12,18 @@ data:
   STORAGE_DEV: "false"
   STORAGE_METADATA_BACKEND: {{ include "datasafes3.metadataBackend" . | quote }}
   STORAGE_HA_ENABLED: {{ ternary "true" "false" .Values.cluster.enabled | quote }}
+  {{- if .Values.erasure.enabled }}
+  STORAGE_OBJECT_BACKEND: erasure
+  STORAGE_ERASURE_LAYOUT: {{ .Values.erasure.layout | quote }}
+  STORAGE_ERASURE_POOL_ID: {{ .Values.erasure.poolID | default "default" | quote }}
+  STORAGE_ERASURE_HEAL_INTERVAL: {{ .Values.erasure.healInterval | default "5m" | quote }}
+  STORAGE_ERASURE_DATA_PATHS: {{ include "datasafes3.erasurePaths" . | quote }}
+  STORAGE_ERASURE_PEERS: {{ include "datasafes3.erasurePeers" . | quote }}
+  STORAGE_INTERNAL_ADDR: ":9001"
+  {{- if .Values.erasure.peerToken }}
+  STORAGE_ERASURE_PEER_TOKEN: {{ .Values.erasure.peerToken | quote }}
+  {{- end }}
+  {{- end }}
   {{- if .Values.events.natsURL }}
   STORAGE_NATS_URL: {{ .Values.events.natsURL | quote }}
   {{- end }}

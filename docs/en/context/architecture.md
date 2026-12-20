@@ -6,7 +6,7 @@ English | **[Русский](../../ru/context/architecture.md)**
 
 ## Single-node by default
 
-Community Edition ships as **one `storage-server` process** on one host by default. Optional **HA v2 lab patterns** (erasure backend, PostgreSQL leader lock, site replication, read-only standby, failover scripts, Helm `values-ha.yaml`) are documented for metadata and DR — without production multi-AZ erasure at petabyte scale. See [scaling guide](../../operations-guide/en/scaling.md) and [2-node reference](../../operations-guide/en/reference-deployment-2node.md).
+Community Edition ships as **one `storage-server` process** on one host by default. Optional HA patterns (PostgreSQL leader lock, site replication, read-only standby, failover scripts, Helm `values-ha.yaml`) cover metadata and DR. Production multi-node erasure coding is documented in [erasure](../../operations-guide/en/erasure.md). See also [scaling](../../operations-guide/en/scaling.md) and [2-node reference](../../operations-guide/en/reference-deployment-2node.md).
 
 | Capability | Status in Community Edition |
 |------------|---------------------------|
@@ -17,9 +17,9 @@ Community Edition ships as **one `storage-server` process** on one host by defau
 | Teams admin API + console | **Implemented** |
 | Metrics bearer token | **Implemented** — `STORAGE_METRICS_TOKEN` |
 | HA metadata (Postgres replicas + failover scripts) | **Partial** — manual promote; read-replica list routing |
-| HA v2 lab foundation | **Implemented (lab)** — erasure backend, leader lock, site replication scripts |
+| HA v2 foundation | **Implemented** — leader lock, site replication scripts |
 | Read-only `storage-server` standby | **Implemented** — `STORAGE_READ_ONLY`, `deploy/compose/docker-compose.ha.yml` |
-| Erasure coding / multi-AZ storage | **Lab foundation** — `STORAGE_OBJECT_BACKEND=erasure`; not production multi-AZ |
+| Erasure coding / multi-node storage | **Implemented** — configurable Reed-Solomon pools, quorum, heal, expand; see [erasure](../../operations-guide/en/erasure.md) |
 | STS session tokens (scoped S3) | **Implemented** — `POST /api/v1/sts/assume-role`; credentials bound to calling user; `X-Amz-Security-Token` in SigV4 |
 | Event notifications | **Implemented** — durable outbox for Admin API and S3 SigV4 object events, console webhooks, per-bucket notifications, and optional NATS (`STORAGE_NATS_URL`, JetStream ack when a stream covers the subject); see [event outbox](../../operations-guide/en/event-outbox.md) |
 

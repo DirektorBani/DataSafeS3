@@ -1418,11 +1418,11 @@ Currently a **configuration registry** — not the same as Gateway (copy to any 
 
 ### Cluster
 
-**Cluster** page: distributed mode, erasure coding (roadmap), disk paths, nodes.
+**Cluster** page: distributed mode, erasure pool status (scheme, quorum, drives, nodes, heal/rebalance), disk paths, nodes.
 
-Single-node mode is the main production path. Distributed mode is MVP (configuration and monitoring "for the future").
+Single-node mode remains the default. Multi-node erasure is enabled with `STORAGE_OBJECT_BACKEND=erasure`; see [erasure](../../operations-guide/en/erasure.md).
 
-**Administrator settings → Cluster:** distributed mode, disk paths, erasure coding planned.
+**Administrator settings → Cluster:** distributed mode, disk paths, erasure coding.
 
 | Feature | Purpose |
 |---------|---------|

@@ -78,6 +78,10 @@ spec:
                   fieldPath: metadata.name
             - name: STORAGE_NODE_ID
               value: "$(POD_NAME)"
+            {{- if .Values.erasure.enabled }}
+            - name: STORAGE_ERASURE_NODE_ID
+              value: "$(POD_NAME)"
+            {{- end }}
             {{- if .Values.cluster.enabled }}
             - name: STORAGE_ADVERTISE_URL
               value: "http://$(POD_NAME).{{ include "datasafes3.fullname" . }}-headless:9000"

@@ -34,6 +34,12 @@ const (
 // load balancer do not. STORAGE_INTERNAL_ADDR is that listener.
 func (s *Server) InternalHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/internal/erasure/v1/") {
+			if eb := s.erasureBackend(); eb != nil {
+				eb.PeerHandler().ServeHTTP(w, r)
+				return
+			}
+		}
 		if r.URL.Path != replicaPath {
 			http.NotFound(w, r)
 			return
@@ -412,6 +418,10 @@ func InternalAddr() string {
 		return addr
 	}
 	if ha.ConfigFromEnv().Enabled {
+		return DefaultInternalAddr
+	}
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("STORAGE_OBJECT_BACKEND")), "erasure") &&
+		strings.TrimSpace(os.Getenv("STORAGE_ERASURE_PEERS")) != "" {
 		return DefaultInternalAddr
 	}
 	return ""

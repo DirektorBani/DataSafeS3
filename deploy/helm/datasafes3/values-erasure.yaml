@@ -1,0 +1,40 @@
+# Production multi-node erasure: 6 storage pods, 4+2 Reed-Solomon, Postgres metadata.
+# Each pod owns one shard drive on its PVC. Peer shard RPCs use the internal :9001 listener.
+# Expand later by adding replicas in multiples of 6 and running storage-cli erasure expand / rebalance.
+production: false
+metadata:
+  backend: postgres
+cluster:
+  enabled: true
+  replicas: 6
+erasure:
+  enabled: true
+  layout: "4+2"
+  poolID: default
+  healInterval: 1m
+  peerToken: change-me-erasure-peer-token
+  dataPath: /data/erasure
+postgres:
+  enabled: true
+  auth:
+    existingSecret: datasafes3-postgres
+    username: datasafe
+    database: datasafe
+  persistence:
+    size: 20Gi
+auth:
+  existingSecret: datasafes3-auth
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 2
+storageServer:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+persistence:
+  enabled: true
+  size: 50Gi

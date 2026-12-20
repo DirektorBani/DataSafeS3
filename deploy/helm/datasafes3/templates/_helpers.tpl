@@ -83,6 +83,27 @@ postgres
 {{- end }}
 {{- end }}
 
+{{- define "datasafes3.erasurePeers" -}}
+{{- $full := include "datasafes3.fullname" . -}}
+{{- $n := int (include "datasafes3.replicas" .) -}}
+{{- $parts := list -}}
+{{- range $i := until $n -}}
+{{- $parts = append $parts (printf "%s-%d=http://%s-%d.%s-headless:9001" $full $i $full $i $full) -}}
+{{- end -}}
+{{- join "," $parts -}}
+{{- end -}}
+
+{{- define "datasafes3.erasurePaths" -}}
+{{- $full := include "datasafes3.fullname" . -}}
+{{- $n := int (include "datasafes3.replicas" .) -}}
+{{- $path := .Values.erasure.dataPath | default "/data/erasure" -}}
+{{- $parts := list -}}
+{{- range $i := until $n -}}
+{{- $parts = append $parts (printf "%s-%d:%s" $full $i $path) -}}
+{{- end -}}
+{{- join "," $parts -}}
+{{- end -}}
+
 {{- define "datasafes3.requireAuth" -}}
 {{- if .Values.production }}
 {{- if not .Values.auth.existingSecret }}
@@ -96,6 +117,11 @@ postgres
 {{- if .Values.cluster.enabled }}
 {{- if and (not .Values.postgres.enabled) (not .Values.postgres.external.host) }}
 {{- fail "cluster.enabled requires postgres.enabled or postgres.external.host" }}
+{{- end }}
+{{- end }}
+{{- if .Values.erasure.enabled }}
+{{- if not .Values.cluster.enabled }}
+{{- fail "erasure.enabled requires cluster.enabled (multi-node placement)" }}
 {{- end }}
 {{- end }}
 {{- end }}

@@ -1,5 +1,7 @@
-// Package erasure provides a minimal 2+1 XOR parity codec for Community Edition HA data paths.
-// Production hyperscale erasure is out of scope; this supports dev/lab shard layout validation.
+// Package erasure implements production Reed-Solomon object coding with
+// configurable N+M schemes, multi-node shard placement, quorum reads/writes,
+// healing, pool expansion, and rebalance. Legacy XOR layouts (dev, lab) remain
+// readable so existing lab volumes keep working.
 package erasure
 
 import (
@@ -24,8 +26,6 @@ func DevLayout() Layout { return Layout{DataShards: 2, ParityShards: 1} }
 
 // LabLayout is a 4+2 style layout (4 data XOR parities).
 func LabLayout() Layout { return Layout{DataShards: 4, ParityShards: 2} }
-
-func (l Layout) total() int { return l.DataShards + l.ParityShards }
 
 // Encode splits payload into data shards and computes XOR parity shard(s).
 func Encode(data []byte, layout Layout) ([][]byte, error) {

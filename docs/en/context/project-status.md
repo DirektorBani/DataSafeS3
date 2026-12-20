@@ -26,9 +26,9 @@ Prior patch **v1.0.3**: opt-in metadata field encryption, Vault Agent env inject
 | Federation | **Partial (MVP)** | GetObject + ListObjectsV2 proxy |
 | Teams admin API + console | **Shipped** | Admin → Teams, user assignment, OpenAPI full spec |
 | Metrics bearer token | **Shipped** | `STORAGE_METRICS_TOKEN` protects `/metrics` when set |
-| HA v2 lab foundation | **Shipped (lab)** | Erasure, leader lock, site replication; not production multi-AZ |
+| HA v2 foundation | **Shipped** | Leader lock, site replication |
 | HA (Postgres failover scripts, read-only standby) | **Partial** | Manual promote; Helm `values-ha.yaml` |
-| Erasure coding | **Lab foundation** | `STORAGE_OBJECT_BACKEND=erasure`; production multi-AZ remains future hardening |
+| Erasure coding | **Shipped** | Multi-node Reed-Solomon pools, quorum, heal, expand — [erasure.md](../../operations-guide/en/erasure.md) |
 | Supply chain (SBOM) | **Shipped** | Both images on release tags (v1.0.1+) |
 | OpenAPI 3.1 + Swagger UI | **Shipped** | Community Integration API scope |
 | File collaboration (phases 1–3) | **Shipped** | Home bucket, grants, share links, desktop sync |

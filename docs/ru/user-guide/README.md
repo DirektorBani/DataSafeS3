@@ -1420,11 +1420,11 @@ docker run --rm -e PGPASSWORD=datasafe postgres:16-alpine psql -h host.docker.in
 
 ### Cluster
 
-Страница **Cluster:** distributed mode, erasure coding (roadmap), disk paths, nodes.
+Страница **Cluster:** distributed mode, статус пула erasure (схема, кворум, диски, узлы, heal/rebalance), disk paths, nodes.
 
 Однонодовый режим — основной production-путь. Распределённый режим — MVP (конфигурация и мониторинг «на будущее»).
 
-**Настройки администратора → Cluster:** distributed mode, disk paths, erasure coding planned.
+**Настройки администратора → Cluster:** distributed mode, disk paths, erasure coding.
 
 | Функция | Назначение |
 |---------|------------|

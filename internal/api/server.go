@@ -329,7 +329,9 @@ func (s *Server) StartBackground(ctx context.Context) {
 		go s.svc.RunLegacyClassify(ctx)
 	}
 	if eb, ok := s.backend.(*erasure.Backend); ok {
-		go erasure.RunHealWorker(ctx, eb, storage.ObjectBackendFromEnv(s.cfg.DataDir, s.cfg.ReadOnly).HealEvery)
+		healEvery := storage.ObjectBackendFromEnv(s.cfg.DataDir, s.cfg.ReadOnly).HealEvery
+		go erasure.RunHealWorker(ctx, eb, healEvery)
+		go erasure.RunHealthMonitor(ctx, eb, healEvery)
 	}
 	if s.haLeader != nil {
 		go func() {
@@ -806,6 +808,11 @@ func (s *Server) routes() {
 	mux.HandleFunc("DELETE /api/v1/federation/clusters/{id}", adminOnly(s.handleDeleteFederationCluster))
 	mux.HandleFunc("POST /api/v1/federation/clusters/{id}/test", adminOnly(s.handleFederationTestConnectivity))
 	mux.HandleFunc("GET /api/v1/cluster/status", adminOnly(s.handleClusterStatus))
+	mux.HandleFunc("GET /api/v1/erasure/status", adminOnly(s.handleErasureStatus))
+	mux.HandleFunc("POST /api/v1/erasure/heal", adminOnly(s.handleErasureHeal))
+	mux.HandleFunc("POST /api/v1/erasure/rebalance", adminOnly(s.handleErasureRebalance))
+	mux.HandleFunc("POST /api/v1/erasure/expand", adminOnly(s.handleErasureExpand))
+	s.registerErasurePeerRoutes(mux)
 	mux.HandleFunc("POST /api/v1/clusters/pairing-codes", adminOnly(s.handleCreateClusterPairingCode))
 	mux.HandleFunc("POST /api/v1/clusters/pair/join", adminOnly(s.handleClusterPairJoin))
 	mux.HandleFunc("POST /api/v1/clusters/pair/complete", s.handleClusterPairComplete)

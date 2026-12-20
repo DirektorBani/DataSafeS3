@@ -2,6 +2,14 @@
 
 All notable changes to DataSafeS3 are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Production multi-node erasure coding.** Configurable Reed-Solomon schemes `2+1`, `4+2`, `6+2`, and `8+4` per pool; placement rings; peer shard transport with token or mTLS; write/read quorum; degraded-mode reads and writes; background and triggered heal; per-shard SHA-256 bit-rot detection; online pool expansion and rebalance (`storage-cli erasure status|heal|rebalance|expand`).
+- Prometheus pool metrics, Grafana cluster dashboard panels, console Cluster erasure status (English and Russian), Helm `values-erasure.yaml`, and Compose `docker-compose.erasure-multinode.yml`.
+- Chaos tests for drive and node loss up to the parity limit, concurrent I/O during failure, recovery heal, expansion, and rebalance.
+
 ## [1.7.2] - 2026-10-31
 
 A maintenance release. The GitVerse release page now carries the `.deb` and `.rpm` packages (1.7.1 had only their checksums).

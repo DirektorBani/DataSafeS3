@@ -61,7 +61,7 @@ PodDisruptionBudget включён (`maxUnavailable: 1`). NetworkPolicy и Servi
 
 Внешняя база: `postgres.enabled` оставьте false и задайте `postgres.external.host` плюс `postgres.external.existingSecret` (ключ `password`). При `cluster.enabled` отрисовка падает, если нет ни встроенной, ни внешней базы.
 
-Это то же кластерное поведение, что уже есть у процесса. Это не автоматическое переключение между зонами доступности и не erasure между узлами.
+Это то же кластерное поведение, что уже есть у процесса. Multi-node erasure включается через `values-erasure.yaml` (шесть pod, 4+2 Рида–Соломона); см. [erasure](../operations-guide/ru/erasure.md).
 
 ## Проверки
 
