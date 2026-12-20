@@ -49,10 +49,16 @@ type ChainHead struct {
 	Count int64  `json:"count"`
 }
 
+// CanonicalTimestamp truncates to PostgreSQL TIMESTAMPTZ precision so BoltDB
+// and Postgres hash the same instant after a round trip.
+func CanonicalTimestamp(ts time.Time) time.Time {
+	return ts.UTC().Truncate(time.Microsecond)
+}
+
 // CanonicalRecord is the stable byte sequence hashed for one activity row.
 // Field order is fixed so JSON map iteration cannot change the digest.
 func CanonicalRecord(rec Record) []byte {
-	ts := rec.Timestamp.UTC().Format(time.RFC3339Nano)
+	ts := CanonicalTimestamp(rec.Timestamp).Format(time.RFC3339Nano)
 	var b strings.Builder
 	b.Grow(256)
 	fmt.Fprintf(&b, "v1\nseq=%d\nid=%s\nts=%s\nuser=%s\naction=%s\nresource_type=%s\nresource_name=%s\nip=%s\nclient_cert_cn=%s\nclient_cert_san=%s\nprev=%s\n",
@@ -91,6 +97,7 @@ func Seal(rec *Record, prevHash string) {
 	if prevHash == "" {
 		prevHash = GenesisHash
 	}
+	rec.Timestamp = CanonicalTimestamp(rec.Timestamp)
 	rec.PrevHash = prevHash
 	rec.Hash = HashRecord(*rec)
 }

@@ -73,6 +73,38 @@ func TestHashChainContinuity(t *testing.T) {
 	}
 }
 
+func TestCanonicalRecordSurvivesPostgresMicrosecondTruncation(t *testing.T) {
+	base := time.Date(2026, 12, 20, 15, 4, 5, 123456789, time.UTC)
+	var prev string
+	recs := make([]Record, 0, 3)
+	for i := 1; i <= 3; i++ {
+		rec := Record{
+			ID:           "pg-" + itoa(i),
+			Seq:          int64(i),
+			Timestamp:    base.Add(time.Duration(i) * time.Nanosecond),
+			User:         "alice",
+			Action:       "login",
+			ResourceType: "session",
+			ResourceName: "alice",
+			IPAddress:    "127.0.0.1",
+		}
+		Seal(&rec, prev)
+		prev = rec.Hash
+		recs = append(recs, rec)
+	}
+	// PostgreSQL TIMESTAMPTZ keeps microseconds and drops the remaining nanoseconds.
+	for i := range recs {
+		recs[i].Timestamp = recs[i].Timestamp.UTC().Truncate(time.Microsecond)
+	}
+	res := VerifyChain(recs, nil, nil)
+	if !res.OK {
+		t.Fatalf("expected ok after microsecond reload, findings=%+v", res.Findings)
+	}
+	if len(res.Findings) != 0 {
+		t.Fatalf("findings=%+v", res.Findings)
+	}
+}
+
 func TestDetectModification(t *testing.T) {
 	recs := sealN(4)
 	recs[2].Action = "logout"

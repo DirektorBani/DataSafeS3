@@ -487,6 +487,15 @@ func writeShard(path string, data []byte) error {
 }
 
 func (b *Backend) readShards(ctx context.Context, set *Set, bucket, key, versionID string, meta objectMeta) ([][]byte, int, error) {
+	return b.readShardsMode(ctx, set, bucket, key, versionID, meta, false)
+}
+
+// readShardsComplete waits for every drive so heal and status can see missing shards.
+func (b *Backend) readShardsComplete(ctx context.Context, set *Set, bucket, key, versionID string, meta objectMeta) ([][]byte, int, error) {
+	return b.readShardsMode(ctx, set, bucket, key, versionID, meta, true)
+}
+
+func (b *Backend) readShardsMode(ctx context.Context, set *Set, bucket, key, versionID string, meta objectMeta, complete bool) ([][]byte, int, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -531,7 +540,7 @@ func (b *Backend) readShards(ctx context.Context, set *Set, bucket, key, version
 		}
 		shards[hit.i] = hit.payload
 		valid++
-		if valid >= need {
+		if !complete && valid >= need {
 			cancel()
 			if remain := n - got; remain > 0 {
 				go func(left int) {
@@ -927,7 +936,7 @@ func (b *Backend) countDegraded(ctx context.Context) int {
 			if err != nil || set == nil {
 				continue
 			}
-			_, valid, err := b.readShards(ctx, set, bucket, key, versionID, meta)
+			_, valid, err := b.readShardsComplete(ctx, set, bucket, key, versionID, meta)
 			if err != nil {
 				continue
 			}
@@ -1043,7 +1052,7 @@ func (b *Backend) healObject(ctx context.Context, set *Set, bucket, key, version
 	}
 	healWG.Wait()
 
-	shards, valid, err := b.readShards(ctx, set, bucket, key, versionID, meta)
+	shards, valid, err := b.readShardsComplete(ctx, set, bucket, key, versionID, meta)
 	if err != nil {
 		return healed, err
 	}

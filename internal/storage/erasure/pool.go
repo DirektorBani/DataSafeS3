@@ -47,8 +47,10 @@ func attachEndpoints(p *Pool, endpoints map[string]string) {
 	for si := range p.Sets {
 		for di := range p.Sets[si].Drives {
 			d := &p.Sets[si].Drives[di]
-			if d.Endpoint == "" && endpoints != nil {
-				d.Endpoint = endpoints[d.NodeID]
+			if endpoints != nil {
+				if ep := endpoints[d.NodeID]; ep != "" {
+					d.Endpoint = ep
+				}
 			}
 		}
 	}

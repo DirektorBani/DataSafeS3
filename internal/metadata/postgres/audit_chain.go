@@ -16,7 +16,7 @@ func (s *Store) AppendActivity(rec metadata.ActivityRecord) error {
 	if rec.Timestamp.IsZero() {
 		rec.Timestamp = time.Now().UTC()
 	}
-	rec.Timestamp = rec.Timestamp.UTC()
+	rec.Timestamp = audit.CanonicalTimestamp(rec.Timestamp)
 	if rec.ID == "" {
 		rec.ID = events.NewULID(rec.Timestamp)
 	}
@@ -286,7 +286,7 @@ func (s *Store) BackfillActivityChain() error {
 		chain := audit.Record{
 			ID:            recs[i].ID,
 			Seq:           int64(i + 1),
-			Timestamp:     recs[i].Timestamp.UTC(),
+			Timestamp:     audit.CanonicalTimestamp(recs[i].Timestamp),
 			User:          recs[i].User,
 			Action:        recs[i].Action,
 			ResourceType:  recs[i].ResourceType,

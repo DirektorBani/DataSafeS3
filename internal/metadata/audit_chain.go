@@ -213,7 +213,7 @@ func (s *Store) BackfillActivityChain() error {
 			chain := audit.Record{
 				ID:            recs[i].ID,
 				Seq:           int64(i + 1),
-				Timestamp:     recs[i].Timestamp.UTC(),
+				Timestamp:     audit.CanonicalTimestamp(recs[i].Timestamp),
 				User:          recs[i].User,
 				Action:        recs[i].Action,
 				ResourceType:  recs[i].ResourceType,

@@ -310,6 +310,46 @@ func TestChaosUnreachablePeersDegradedIOIsFast(t *testing.T) {
 	}
 }
 
+func TestChaosHealClearsDegradedStatus(t *testing.T) {
+	const scheme = "4+2"
+	layout := erasure.Scheme4Plus2()
+	cluster := startCluster(t, scheme, layout.Total())
+	defer cluster.close()
+
+	coord := cluster.nodes[0].backend
+	payloads := putMany(t, coord, 4)
+
+	cluster.kill(0, layout.ParityShards)
+	live := cluster.nodes[layout.ParityShards].backend
+	assertAll(t, live, payloads)
+	extra := []byte("written-while-degraded")
+	if _, err := live.PutObject(t.Context(), "chaos", "during.txt", bytes.NewReader(extra), int64(len(extra)), "text/plain"); err != nil {
+		t.Fatalf("degraded write: %v", err)
+	}
+	if err := assertObjectErr(live, "during.txt", extra); err != nil {
+		t.Fatal(err)
+	}
+	payloads["during.txt"] = extra
+
+	cluster.revive(t, 0, layout.ParityShards)
+	if _, err := live.HealOnce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	assertAll(t, cluster.nodes[0].backend, payloads)
+	assertObject(t, cluster.nodes[0].backend, "during.txt", extra)
+
+	st := cluster.nodes[0].backend.Status(t.Context())
+	if st.DegradedObjects != 0 {
+		t.Fatalf("degraded_objects=%d after heal, want 0", st.DegradedObjects)
+	}
+	if !st.Healthy {
+		t.Fatalf("healthy=false after heal: %+v", st)
+	}
+	if st.Degraded {
+		t.Fatalf("degraded=true after heal: %+v", st)
+	}
+}
+
 func TestBackendQuorumWriteFailsWhenTooManyDrivesDown(t *testing.T) {
 	layout := erasure.Scheme4Plus2()
 	b, _ := openLocalRS(t, "4+2", layout.Total())

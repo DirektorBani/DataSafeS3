@@ -128,7 +128,7 @@ func (s *Store) AppendActivity(rec ActivityRecord) error {
 	if rec.Timestamp.IsZero() {
 		rec.Timestamp = time.Now().UTC()
 	}
-	rec.Timestamp = rec.Timestamp.UTC()
+	rec.Timestamp = audit.CanonicalTimestamp(rec.Timestamp)
 	if rec.ID == "" {
 		rec.ID = events.NewULID(rec.Timestamp)
 	}
