@@ -52,6 +52,8 @@ type BucketRecord struct {
 	MaxSizeBytes        int64             `json:"max_size_bytes,omitempty"`
 	MaxObjects          int64             `json:"max_objects,omitempty"`
 	Tags                map[string]string `json:"tags,omitempty"`
+	// ReadVerify turns on checksum verification for S3 GET of this bucket.
+	ReadVerify bool `json:"read_verify,omitempty"`
 }
 
 type ObjectRecord struct {
@@ -72,6 +74,15 @@ type ObjectRecord struct {
 	Tags              map[string]string `json:"tags,omitempty"`
 	CreatedAt         time.Time         `json:"created_at,omitempty"`
 	Encryption        *ObjectEncryption `json:"encryption,omitempty"`
+	// ChecksumSHA256 is the hex SHA-256 of the bytes stored on disk
+	// (ciphertext when the object is sealed). Empty on objects written before
+	// integrity checksums were recorded.
+	ChecksumSHA256 string `json:"checksum_sha256,omitempty"`
+	// ChecksumCRC64NVME is the base64 CRC64NVME of the stored bytes.
+	ChecksumCRC64NVME string `json:"checksum_crc64nvme,omitempty"`
+	// IntegrityStatus is ok, repaired, corrupted, or quarantined.
+	IntegrityStatus    string     `json:"integrity_status,omitempty"`
+	IntegrityCheckedAt *time.Time `json:"integrity_checked_at,omitempty"`
 }
 
 // ObjectEncryption is the wrapped-DEK record stored with an object or version.

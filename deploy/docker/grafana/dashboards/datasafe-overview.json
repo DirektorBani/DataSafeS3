@@ -437,7 +437,54 @@
       ],
       "title": "KMS jobs",
       "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 86 },
+      "id": 200,
+      "title": "Bit-rot scrubber / Проверка целостности",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 87 },
+      "id": 201,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "rate(datasafe_scrub_objects_scanned_total[5m])", "legendFormat": "objects/s {{instance}}", "refId": "A" },
+        { "expr": "rate(datasafe_scrub_bytes_scanned_total[5m])", "legendFormat": "bytes/s {{instance}}", "refId": "B" }
+      ],
+      "title": "Scrub scan rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 87 },
+      "id": 202,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "increase(datasafe_scrub_corruptions_detected_total[1h])", "legendFormat": "corruptions {{instance}}", "refId": "A" },
+        { "expr": "increase(datasafe_scrub_auto_healed_total[1h])", "legendFormat": "healed {{instance}}", "refId": "B" }
+      ],
+      "title": "Corruptions and auto-heal",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 87 },
+      "id": 203,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "datasafe_scrub_last_run_duration_seconds", "legendFormat": "duration {{instance}}", "refId": "A" },
+        { "expr": "time() - datasafe_scrub_last_run_timestamp_seconds", "legendFormat": "age {{instance}}", "refId": "B" }
+      ],
+      "title": "Last scrub run",
+      "type": "timeseries"
     }
+
   ],
   "refresh": "10s",
   "schemaVersion": 39,
@@ -448,5 +495,5 @@
   "timezone": "browser",
   "title": "Датасейф S3 — обзор системы / DataSafeS3 System Overview",
   "uid": "datasafe-overview",
-  "version": 8
+  "version": 9
 }

@@ -124,6 +124,7 @@ func (s *Server) handleListBucketSettings(w http.ResponseWriter, r *http.Request
 		MaxSizeBytes        int64                    `json:"max_size_bytes"`
 		MaxObjects          int64                    `json:"max_objects"`
 		LifecycleRules      []metadata.LifecycleRule `json:"lifecycle_rules"`
+		ReadVerify          bool                     `json:"read_verify"`
 	}
 	var out []settingsRow
 	for _, b := range buckets {
@@ -141,7 +142,7 @@ func (s *Server) handleListBucketSettings(w http.ResponseWriter, r *http.Request
 			ObjectLock: b.ObjectLock, RetentionDays: b.RetentionDays, RetentionMode: mode,
 			StorageClass: b.StorageClass, TenantID: b.TenantID, Visibility: vis,
 			MaxSizeBytes: b.MaxSizeBytes, MaxObjects: b.MaxObjects,
-			LifecycleRules: b.LifecycleRules,
+			LifecycleRules: b.LifecycleRules, ReadVerify: b.ReadVerify,
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"buckets": out})
@@ -171,6 +172,7 @@ func (s *Server) handleUpdateBucketSettings(w http.ResponseWriter, r *http.Reque
 		MaxSizeBytes        *int64                   `json:"max_size_bytes"`
 		MaxObjects          *int64                   `json:"max_objects"`
 		LifecycleRules      []metadata.LifecycleRule `json:"lifecycle_rules"`
+		ReadVerify          *bool                    `json:"read_verify"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid json"})
@@ -270,6 +272,9 @@ func (s *Server) handleUpdateBucketSettings(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		rec.LifecycleRules = normalized
+	}
+	if req.ReadVerify != nil {
+		rec.ReadVerify = *req.ReadVerify
 	}
 	if rec.ObjectLock {
 		if (req.Versioning != nil && !*req.Versioning) || (req.VersioningSuspended != nil && *req.VersioningSuspended) {

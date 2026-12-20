@@ -4,7 +4,7 @@ English | **[Русский](../ru/monitoring.md)**
 
 ![Grafana — DataSafeS3 Overview dashboard](../../images/screenshots/common/monitoring.png)
 
-Overview panels: **HTTP / S3** (RPS, counts, storage, latency, errors, top buckets), **Cluster (summary)** (overall status, healthy/offline counts, HA leader), **Host** (disk, CPU, memory, network, Postgres replication lag), **Event delivery** (queue, rates, lag, bridge restarts), and **KMS** (Vault availability by node, request latency, DEK cache, background jobs). The KMS series exist only while Vault Transit is enabled, except `datasafe_kms_jobs_objects_total`, which appears after the first finished object, and the legacy-classification counters, which are registered at process start.
+Overview panels: **HTTP / S3** (RPS, counts, storage, latency, errors, top buckets), **Cluster (summary)** (overall status, healthy/offline counts, HA leader), **Host** (disk, CPU, memory, network, Postgres replication lag), **Event delivery** (queue, rates, lag, bridge restarts), **KMS** (Vault availability by node, request latency, DEK cache, background jobs), and **Bit-rot scrubber** (`datasafe_scrub_*`: objects and bytes scanned, corruptions, auto-heal, last run duration and timestamp). The KMS series exist only while Vault Transit is enabled, except `datasafe_kms_jobs_objects_total`, which appears after the first finished object, and the legacy-classification counters, which are registered at process start.
 
 Full per-node table and erasure health: Grafana dashboard **DataSafeS3 Cluster Status** (`deploy/docker/grafana/dashboards/datasafe-cluster.json`, uid `datasafe-cluster`).
 

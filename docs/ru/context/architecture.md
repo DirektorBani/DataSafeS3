@@ -22,6 +22,7 @@ Community Edition по умолчанию — **один процесс `storage
 | Erasure coding / multi-AZ | **Lab foundation** — `STORAGE_OBJECT_BACKEND=erasure`; не production multi-AZ |
 | STS session tokens (scoped S3) | **Реализовано** — `POST /api/v1/sts/assume-role`; credentials привязаны к вызывающему пользователю; `X-Amz-Security-Token` в SigV4 |
 | Уведомления о событиях | **Реализовано** — долговечный outbox для Admin API и событий объектов S3 SigV4, webhook консоли, уведомлений бакета и опционального NATS (`STORAGE_NATS_URL`, ack JetStream если stream покрывает субъект); см. [outbox](../../operations-guide/ru/event-outbox.md) |
+| Целостность данных | **Реализовано** — SHA-256/CRC64NVME сохранённых байт, фоновый scrubber, необязательная проверка GET, автовосстановление из erasure или HA-реплики, подписанные отчёты бакета; см. [целостность данных](../../operations-guide/ru/data-integrity.md) |
 
 ## Components
 

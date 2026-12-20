@@ -54,6 +54,12 @@ type Service struct {
 	// FetchStoredObject copies stored bytes onto this disk when metadata names
 	// the object and the local file is missing. Nil outside an HA group.
 	FetchStoredObject func(ctx context.Context, bucket, key, versionID string) error
+	// HealCorruptObject restores a local copy whose checksum does not match metadata.
+	HealCorruptObject func(ctx context.Context, rec metadata.ObjectRecord) error
+	// ReadVerify hashes stored bytes on GET when the server default is on.
+	ReadVerify bool
+	// AutoHeal attempts replica or erasure repair after a checksum mismatch.
+	AutoHeal bool
 	// putStripes serializes writers of one key on this process so the file,
 	// etag, and metadata row belong to the same last writer.
 	putStripes [64]sync.Mutex
@@ -822,9 +828,13 @@ func (s *Service) GetObject(ctx context.Context, bucket, key, versionID string) 
 	if err != nil {
 		return nil, metadata.ObjectRecord{}, err
 	}
-	// A file already on this disk is returned as stored. This path does not
-	// compare the bytes with the metadata ETag. A corrupted local copy is
-	// still served. Peer intake checks the ETag before it keeps a copy.
+	if s.readVerifyEnabled(bucket) {
+		verified, vrec, verr := s.verifyStoredObject(ctx, rc, rec)
+		if verr != nil {
+			return nil, vrec, verr
+		}
+		rc, rec = verified, vrec
+	}
 	return s.openDecrypted(rc, rec)
 }
 

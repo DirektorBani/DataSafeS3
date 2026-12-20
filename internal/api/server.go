@@ -20,6 +20,7 @@ import (
 	"github.com/DirektorBani/datasafe/internal/cluster/pki"
 	"github.com/DirektorBani/datasafe/internal/events"
 	"github.com/DirektorBani/datasafe/internal/ha"
+	"github.com/DirektorBani/datasafe/internal/integrity"
 	"github.com/DirektorBani/datasafe/internal/inventory"
 	"github.com/DirektorBani/datasafe/internal/kms"
 	"github.com/DirektorBani/datasafe/internal/metadata"
@@ -83,6 +84,8 @@ type Server struct {
 	bgMu             sync.Mutex
 	replicaNonceOnce sync.Once
 	replicaSeen      *replicaNonces
+	scrubber         *integrity.Scrubber
+	scrubCfg         integrity.Config
 }
 
 // withBackgroundDB runs one idle poll at a time so a quiet Postgres node keeps
@@ -212,6 +215,9 @@ func NewServer(cfg Config) (*Server, error) {
 		return meta.ListFederationClusters()
 	}
 	svc.SetLocalKMS(localKMS)
+	scrubCfg := integrity.ConfigFromEnv()
+	svc.ReadVerify = scrubCfg.ReadVerify
+	svc.AutoHeal = scrubCfg.AutoHeal
 	s3h := s3.NewHandler(svc)
 	s := &Server{
 		cfg:                   cfg,
@@ -227,6 +233,7 @@ func NewServer(cfg Config) (*Server, error) {
 		mux:                   http.NewServeMux(),
 		invJobs:               inventory.NewJobStore(),
 		activityRetentionDays: activityRetentionDaysFromEnv(),
+		scrubCfg:              scrubCfg,
 	}
 	// S3 SigV4 path: retention/legal-hold delete blocks must appear in Activity (Admin path already logs).
 	s3h.OnActivity = func(user, ip, action, resourceType, resourceName string) {
@@ -252,6 +259,9 @@ func NewServer(cfg Config) (*Server, error) {
 	observability.GlobalSinkManager().Reconfigure(sysCfg.Logging)
 	observability.SetStorageStats(s.storageStats)
 	observability.SetExtendedStats(s.extendedStats)
+	s.svc.HealCorruptObject = s.healCorruptObject
+	s.scrubber = integrity.NewScrubber(s.meta, s.backend, healerFunc(s.healCorruptObject), scrubCfg)
+	s.scrubber.NodeID = s.clusterNodeID()
 	s.wireReplicationHooks()
 	if err := s.wireEventSinks(); err != nil {
 		meta.Close()
@@ -269,6 +279,9 @@ func NewServer(cfg Config) (*Server, error) {
 			s.haLeader = ha.New(haCfg, pg)
 			s.svc.ReplicateObject = s.replicateStoredObject
 			s.svc.FetchStoredObject = s.fetchStoredObject
+			if s.scrubber != nil {
+				s.scrubber.IsLeader = s.haLeader.IsLeader
+			}
 			if s.eventDisp != nil {
 				s.eventDisp.SetOnFence(s.haLeader.Resign)
 				s.haLeader.SetOnAcquired(s.syncEventSinks)
@@ -305,6 +318,11 @@ func (s *Server) Svc() *s3.Service {
 	return s.svc
 }
 
+// DataDir is the object and metadata directory for this process.
+func (s *Server) DataDir() string {
+	return s.cfg.DataDir
+}
+
 func (s *Server) StartBackground(ctx context.Context) {
 	go s.svc.RunLifecycle(ctx, time.Minute)
 	go s.runScheduledDeleteWorker(ctx)
@@ -332,6 +350,9 @@ func (s *Server) StartBackground(ctx context.Context) {
 	}
 	if eb, ok := s.backend.(*erasure.Backend); ok {
 		go erasure.RunHealWorker(ctx, eb, storage.ObjectBackendFromEnv(s.cfg.DataDir, s.cfg.ReadOnly).HealEvery)
+	}
+	if s.scrubber != nil {
+		go s.scrubber.Run(ctx)
 	}
 	if s.haLeader != nil {
 		go func() {
@@ -674,6 +695,12 @@ func (s *Server) routes() {
 	mux.HandleFunc("GET /api/v1/inventory/jobs/{id}", adminOnly(s.handleGetInventoryJob))
 	mux.HandleFunc("GET /api/v1/inventory/jobs/{id}/download", adminOnly(s.handleDownloadInventoryJob))
 	mux.HandleFunc("GET /api/v1/usage", allRoles(s.handleUsage))
+	mux.HandleFunc("GET /api/v1/scrub/status", adminOnly(s.handleScrubStatus))
+	mux.HandleFunc("POST /api/v1/scrub/run", adminOnly(s.handleScrubRun))
+	mux.HandleFunc("GET /api/v1/scrub/settings", adminOnly(s.handleScrubSettingsGet))
+	mux.HandleFunc("PUT /api/v1/scrub/settings", adminOnly(s.handleScrubSettingsPut))
+	mux.HandleFunc("POST /api/v1/buckets/{bucket}/verify", allRoles(s.handleVerifyBucket))
+	mux.HandleFunc("GET /api/v1/buckets/{bucket}/verify/report", allRoles(s.handleVerifyBucketReport))
 
 	mux.HandleFunc("GET /api/v1/users", allRoles(s.handleListUsers))
 	mux.HandleFunc("POST /api/v1/users", adminOnly(s.handleCreateUser))

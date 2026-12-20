@@ -368,6 +368,16 @@ export function BucketSettingsTabs({
               </SelectContent>
             </Select>
             {isMixed("visibility") && <MixedHint count={count} label={multipleValuesCount} />}
+            <label className="mt-4 flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={!!draft.read_verify}
+                disabled={disabled}
+                onChange={(e) => onDraftChange({ ...draft, read_verify: e.target.checked })}
+              />
+              {t("settings:bucketTabs.readVerify")}
+            </label>
+            <p className="text-xs text-muted-foreground">{t("settings:bucketTabs.readVerifyHint")}</p>
           </CardContent>
         </Card>
       </TabsContent>

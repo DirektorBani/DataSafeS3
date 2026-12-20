@@ -241,6 +241,15 @@
     "destBucket": "Destination bucket",
     "destKey": "Destination key"
   },
+  "integrity": {
+    "title": "Verify bucket",
+    "description": "Recompute stored-object checksums and download a signed verification report for auditors.",
+    "verify": "Verify bucket",
+    "download": "Download report",
+    "verified": "Verification finished: {{ok}} ok, {{corrupt}} corrupt, {{repaired}} repaired",
+    "verifyFailed": "Verification failed",
+    "downloadFailed": "No verification report yet"
+  },
   "placeholder": {
     "bucket": "Bucket",
     "objectPath": "path/to/object.txt",

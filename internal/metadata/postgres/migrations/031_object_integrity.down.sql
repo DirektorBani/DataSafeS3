@@ -1,0 +1,2 @@
+ALTER TABLE objects DROP COLUMN IF EXISTS integrity;
+ALTER TABLE buckets DROP COLUMN IF EXISTS read_verify;

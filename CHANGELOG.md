@@ -9,6 +9,7 @@ All notable changes to DataSafeS3 are documented in this file.
 - Full S3 Lifecycle: noncurrent expiration (`NewerNoncurrentVersions`), expired delete markers, abort incomplete multipart uploads, Hot/Warm/Cold transitions, and prefix/tag/`And`/size filters. The worker runs on the cluster leader, honours Object Lock, supports `STORAGE_LIFECYCLE_DRY_RUN`, and publishes Prometheus metrics.
 - Console lifecycle editor and an **Immutable Backup Bucket** wizard (versioning, Object Lock, recommended lifecycle, backup-tool policy template).
 - Compatibility tests and guides for Veeam v12, pgBackRest, restic/Kopia, and ClickHouse S3 disks.
+- **Data integrity (v2.0.0 Feature 2).** PUT records SHA-256 and CRC64NVME of stored bytes. A rate-limited background scrubber recomputes those checksums (ETag/MD5 for objects written before this change). Optional GET verification is a server or bucket setting. After a mismatch the server tries erasure reconstruction or an HA peer copy; a single filesystem copy is marked quarantined. Admin API, `storage-cli scrub`, Console (**Settings → Integrity**, bucket verify), `datasafe_scrub_*` metrics, Grafana panels, and HMAC-signed bucket verification reports. Details: [docs/operations-guide/en/data-integrity.md](docs/operations-guide/en/data-integrity.md).
 
 ## [1.7.2] - 2026-10-31
 
