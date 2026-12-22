@@ -15,6 +15,8 @@ jobs:
         run: bash scripts/check-release-pins.sh
       - name: release workflow
         run: bash scripts/check-release-workflow.sh
+      - name: CI image registry refs
+        run: python3 scripts/check-ci-image-refs.py
       - name: shell scripts are LF
         run: |
           if git ls-files -z '*.sh' | xargs -0 -r grep -l $'\r'; then
@@ -120,19 +122,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: read
     steps:
       - uses: actions/checkout@v4
       - name: Gate assertions self-test
         run: python3 scripts/single-node-gate.py self-test
-      - name: Log in to GHCR
-        # The v1.5.0 package is public. Fork PRs do not receive secrets, and a
-        # failed login must not fail the gate.
-        if: github.token != '' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork)
-        continue-on-error: true
-        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Pull v1.5.0 baseline
-        run: docker pull ghcr.io/direktorbani/datasafe-storage-server:v1.5.0
+        run: bash scripts/ci/pull-baseline-image.sh v1.5.0
       - name: Build PR storage-server image
         run: |
           docker build -t datasafe-storage-server:gate -f deploy/docker/Dockerfile \
@@ -438,7 +433,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -446,12 +440,8 @@ jobs:
           name: storage-server-image
       - name: Load this build
         run: gzip -dc datasafe-storage-server-ci.tar.gz | docker load
-      - name: Log in to GHCR
-        if: github.token != '' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork)
-        continue-on-error: true
-        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Pull v1.5.0 baseline
-        run: docker pull ghcr.io/direktorbani/datasafe-storage-server:v1.5.0
+        run: bash scripts/ci/pull-baseline-image.sh v1.5.0
       - name: Install AWS CLI v2 and mc
         run: |
           curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
@@ -473,7 +463,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -481,12 +470,8 @@ jobs:
           name: storage-server-image
       - name: Load this build
         run: gzip -dc datasafe-storage-server-ci.tar.gz | docker load
-      - name: Log in to GHCR
-        if: github.token != '' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork)
-        continue-on-error: true
-        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Pull v1.5.0 baseline
-        run: docker pull ghcr.io/direktorbani/datasafe-storage-server:v1.5.0
+        run: bash scripts/ci/pull-baseline-image.sh v1.5.0
       - name: Upgrade bolt and Postgres
         run: bash scripts/ci/upgrade-15-to-16.sh
       - name: Rolling upgrade
@@ -633,7 +618,7 @@ jobs:
       - name: Tag the chart image
         run: |
           tag="v$(tr -d '[:space:]' < VERSION)"
-          docker tag datasafe-storage-server:ci "ghcr.io/direktorbani/datasafe-storage-server:${tag}"
+          docker tag datasafe-storage-server:ci "gitverse.ru/direktorbani/datasafe-storage-server:${tag}"
       - name: Lint, template, install, put/get
         env:
           KIND_SMOKE: "1"
