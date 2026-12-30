@@ -27,6 +27,7 @@ coverage.out
 # Local runtime data (legacy paths; prefer _local/data/)
 data/
 .datasafe-data/
+.datasafe-data-oidc/
 .promote-drill-state/
 **/metadata.db
 

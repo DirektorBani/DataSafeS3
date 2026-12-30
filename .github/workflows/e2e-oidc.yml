@@ -19,10 +19,11 @@ jobs:
             -e KEYCLOAK_ADMIN=admin -e KEYCLOAK_ADMIN_PASSWORD=admin \
             -v "${{ github.workspace }}/docs/integrations/keycloak-test/datasafe-realm.json:/opt/keycloak/data/import/datasafe-realm.json:ro" \
             quay.io/keycloak/keycloak:26.0.7 start-dev --import-realm
-          for i in $(seq 1 60); do
-            if curl -sf http://127.0.0.1:8180/realms/datasafe; then exit 0; fi
+          for i in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:8180/realms/datasafe >/dev/null; then exit 0; fi
             sleep 3
           done
+          docker logs datasafe-keycloak-ci | tail -80
           exit 1
       - name: Build console
         working-directory: web/console
@@ -30,23 +31,57 @@ jobs:
       - name: Start DataSafe stack
         env:
           DATASAFE_DATA_ROOT: ${{ github.workspace }}/.datasafe-data-oidc
+          # HTTP Keycloak on localhost is a lab IdP; STORAGE_DEV allows that issuer.
+          STORAGE_DEV: "true"
+          STORAGE_OIDC_ENABLED: "true"
+          STORAGE_OIDC_ISSUER: http://localhost:8180/realms/datasafe
+          # Keycloak is joined to the Compose network below; container DNS avoids host-gateway hairpin.
+          STORAGE_OIDC_INTERNAL_ISSUER: http://datasafe-keycloak-ci:8080/realms/datasafe
+          STORAGE_OIDC_CLIENT_ID: datasafe-console
+          STORAGE_OIDC_CLIENT_SECRET: datasafe-console-secret
+          # Must match the Keycloak client redirectUris (localhost, not 127.0.0.1).
+          STORAGE_OIDC_REDIRECT_URL: http://localhost:8080/api/v1/auth/oidc/callback
         run: |
           mkdir -p "$DATASAFE_DATA_ROOT/storage" "$DATASAFE_DATA_ROOT/postgres"
           docker compose -p datasafe-oidc -f docker-compose.yml -f docker-compose.local-data.yml -f deploy/compose/docker-compose.local-console.yml --profile postgres up -d --build storage-server caddy postgres
+          docker network connect datasafe-oidc_default datasafe-keycloak-ci
           for i in $(seq 1 90); do
             if curl -sf http://127.0.0.1:8080/healthz >/dev/null \
               && curl -sf http://127.0.0.1:8080/ | grep -q 'id="root"'; then
-              exit 0
+              break
+            fi
+            if [ "$i" -eq 90 ]; then
+              echo "stack did not become healthy"
+              docker compose -p datasafe-oidc -f docker-compose.yml -f docker-compose.local-data.yml -f deploy/compose/docker-compose.local-console.yml --profile postgres logs --tail=80
+              exit 1
             fi
             sleep 2
           done
-          exit 1
+          python3 - <<'PY'
+          import json, sys, time, urllib.request
+
+          url = "http://127.0.0.1:8080/api/v1/auth/oidc/config"
+          last = None
+          for _ in range(30):
+              try:
+                  with urllib.request.urlopen(url, timeout=5) as resp:
+                      last = json.load(resp)
+                  if last.get("enabled") is True and last.get("issuer_reachable") is True:
+                      print(json.dumps(last))
+                      sys.exit(0)
+              except Exception as exc:
+                  last = str(exc)
+              time.sleep(2)
+          print("OIDC public config not ready:", last, file=sys.stderr)
+          sys.exit(1)
+          PY
       - name: Playwright OIDC Keycloak
         working-directory: web/console
         env:
           KEYCLOAK_URL: http://127.0.0.1:8180
           E2E_OIDC_KEYCLOAK: "1"
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:8080
+          # Keycloak client allows http://localhost:8080/*, not 127.0.0.1.
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
         run: |
           npx playwright install chromium --with-deps
           npx playwright test e2e/security-oidc-keycloak.spec.ts

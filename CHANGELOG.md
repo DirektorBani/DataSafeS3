@@ -2,6 +2,12 @@
 
 All notable changes to DataSafeS3 are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **OIDC Keycloak nightly E2E.** [e2e-oidc.yml](.github/workflows/e2e-oidc.yml) now starts the stack with `STORAGE_OIDC_ENABLED` and the Keycloak lab issuer, client, and redirect URL. The console shows **Sign in with SSO**, and the job completes a real browser login. See [docs/en/testing/oidc-e2e.md](docs/en/testing/oidc-e2e.md).
+
 ## [2.0.0] - 2026-12-20
 
 `VERSION` is **2.0.0**. This commit does not push the git tag. Images, the Helm chart, and the Linux packages are published when the GitVerse release workflow runs on `v2.0.0`. Images are not signed; verify them by digest, see [SECURITY.md](SECURITY.md).
