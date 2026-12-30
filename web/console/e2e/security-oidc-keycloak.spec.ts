@@ -22,6 +22,7 @@ test.describe("OIDC Keycloak browser flow @nightly", () => {
 
     await page.goto("/login");
     const sso = page.getByRole("button", { name: /sso|oidc|keycloak|войти через/i });
+    await expect(sso).toBeVisible({ timeout: 15_000 });
     await sso.click();
 
     await page.waitForURL(/8180|keycloak|realms\/datasafe/i, { timeout: 30_000 });
